@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AutoBackup.start()
+        CloudSync.shared.start()
         ReadingAppsSync.shared.start()
         PriceWatch.start()
         // Suggestions and authors' countries get ready in the background,

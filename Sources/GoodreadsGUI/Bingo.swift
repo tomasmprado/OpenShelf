@@ -554,6 +554,7 @@ struct BingoPane: View {
                     if marked { updated.marked.removeAll { $0 == index } } else { updated.marked.append(index) }
                     card = updated
                     SavedFile.write(updated, "bingo-\(year)")
+                    CloudSync.shared.noteChange()
                 }
             }
         }
@@ -587,5 +588,6 @@ struct BingoPane: View {
                                   hasSeries: !model.seriesProgress.isEmpty, seed: seed)
         card = made
         SavedFile.write(made, "bingo-\(year)")
+        CloudSync.shared.noteChange()
     }
 }

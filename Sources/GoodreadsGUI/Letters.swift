@@ -30,6 +30,11 @@ final class LetterBox: ObservableObject {
         letters = SavedFile.read([Letter].self, "letters") ?? []
     }
 
+    /// Reads the file again (after iCloud brought changes in).
+    func reload() {
+        letters = SavedFile.read([Letter].self, "letters") ?? []
+    }
+
     var unread: Int { letters.filter { $0.isOpen() && !$0.read }.count }
 
     func add(_ text: String, title: String?, author: String?, bookID: String?, cover: URL?, opens: Date) {
@@ -84,6 +89,7 @@ final class LetterBox: ObservableObject {
 
     private func save() {
         SavedFile.write(letters, "letters")
+        CloudSync.shared.noteChange()
     }
 }
 

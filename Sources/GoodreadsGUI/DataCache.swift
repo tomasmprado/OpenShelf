@@ -46,6 +46,9 @@ actor DataCache {
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(),
                                                  withIntermediateDirectories: true)
         try? data.write(to: file, options: .atomic)
+        if SyncDataset.cacheNamespaces.contains(namespace) {
+            Task { @MainActor in CloudSync.shared.noteChange() }
+        }
     }
 
     /// Bytes on disk across this cache, the shelf cache and the URL cache.

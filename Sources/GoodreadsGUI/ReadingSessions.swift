@@ -64,8 +64,8 @@ enum ReadingLog {
 
     // MARK: Reading apps
 
-    private static let koboTotalsKey = "koboTimeTotals"
-    private static let appleBooksDaysKey = "appleBooksReadingDays"
+    static let koboTotalsKey = "koboTimeTotals"
+    static let appleBooksDaysKey = "appleBooksReadingDays"
 
     /// Kobo keeps a running total of reading time per book; what's new
     /// since the last look becomes a record on the day it was last read.
