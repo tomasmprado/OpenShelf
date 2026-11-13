@@ -107,3 +107,16 @@ final class CloudSyncTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(SyncFile.self, from: encoded), file)
     }
 }
+
+final class BackupNamesTests: XCTestCase {
+    func testTrimKeepsTheNewestAcrossOldAndNewNames() {
+        let names = ["Goodreads backup 2026-10-01.goodreadsbackup",
+                     "Goodreads backup 2026-10-08.goodreadsbackup",
+                     "OpenShelf backup 2026-11-15.openshelfbackup",
+                     "OpenShelf backup 2026-11-22.openshelfbackup",
+                     "notes.txt", "OpenShelf backup 2026-12-01.json"]
+        XCTAssertEqual(AutoBackup.backupsToRemove(names, keeping: 2),
+                       ["Goodreads backup 2026-10-08.goodreadsbackup", "Goodreads backup 2026-10-01.goodreadsbackup"])
+        XCTAssertEqual(AutoBackup.backupsToRemove(names, keeping: 8), [])
+    }
+}

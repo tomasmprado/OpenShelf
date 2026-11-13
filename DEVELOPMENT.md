@@ -153,7 +153,8 @@ Goodreads, Stats takes its goal from there (read from your challenge page,
 twice a day at most); turn it off to set the goal yourself.
 
 **Backup** saves what exists only on this Mac — notes and quotes, progress
-history, books you stopped reading — to one `.goodreadsbackup` file, and
+history, books you stopped reading — to one `.openshelfbackup` file (`.goodreadsbackup` from before
+the rename still opens), and
 restores from it (replacing what's there). Also in the File menu.
 
 **Cache** shows how much the app keeps on disk (shelves, book and author pages,

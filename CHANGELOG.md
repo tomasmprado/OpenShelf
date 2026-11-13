@@ -23,6 +23,13 @@ added in that diff, meaning `v1.0.0` predates all of it.
   and every five minutes. It uses iCloud Drive rather than CloudKit, which
   needs an Apple-signed app.
 
+### Changed
+
+- Backups are called `OpenShelf backup <date>.openshelfbackup` and go to
+  `iCloud Drive › OpenShelf Backups`. The old `Goodreads Backups` folder
+  moves there the first time, old `.goodreadsbackup` files still restore,
+  and both count towards the eight kept.
+
 ## [3.3.0] — 2026-11-13
 
 ### Changed
