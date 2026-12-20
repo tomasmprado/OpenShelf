@@ -82,7 +82,7 @@
     </ol>
     <p>Reference</p>
     <ol>
-      <li><a href="#backup">Export &amp; backup</a></li>
+      <li><a href="#icloud-sync">Sync between Macs</a></li><li><a href="#backup">Export &amp; backup</a></li>
       <li><a href="#settings">Settings</a></li>
       <li><a href="#text-size">Text size</a></li>
       <li><a href="#keyboard">Keyboard shortcuts</a></li>
@@ -109,7 +109,7 @@
         <li><a href="#friends">Friends</a></li><li><a href="#profiles">Profiles &amp; authors</a></li><li><a href="#stores">Where to get it</a></li><li><a href="#stats">Stats &amp; goal</a></li><li><a href="#year">Year in Books</a></li>
         <li><a href="#notes">Notes</a></li><li><a href="#letters">Letters &amp; On this day</a></li><li><a href="#highlights">Importing highlights</a></li><li><a href="#copies">Your copy of a book</a></li><li><a href="#reading-apps">Apple Books, Kobo &amp; Calibre</a></li><li><a href="#kobo">Syncing a Kobo</a></li><li><a href="#calibre">Calibre</a></li><li><a href="#widgets">Widgets</a></li>
         <li><a href="#shortcuts">Shortcuts &amp; Siri</a></li><li><a href="#assistants">AI assistants (MCP)</a></li><li><a href="#share">Safari &amp; Share</a></li><li><a href="#notifications">Notifications</a></li>
-        <li><a href="#spotlight">Spotlight</a></li><li><a href="#offline">Working offline</a></li><li><a href="#backup">Export &amp; backup</a></li><li><a href="#settings">Settings</a></li>
+        <li><a href="#spotlight">Spotlight</a></li><li><a href="#offline">Working offline</a></li><li><a href="#icloud-sync">Sync between Macs</a></li><li><a href="#backup">Export &amp; backup</a></li><li><a href="#settings">Settings</a></li>
         <li><a href="#text-size">Text size</a></li><li><a href="#keyboard">Keyboard shortcuts</a></li><li><a href="#updates">Updates</a></li>
         <li><a href="#privacy">Privacy</a></li><li><a href="#troubleshooting">Troubleshooting</a></li>
       </ol>
@@ -530,6 +530,19 @@
     </section>
 
     <!-- ============ Reference ============ -->
+    <section id="icloud-sync">
+      <h2>Sync between your Macs</h2>
+      <p class="version-date">New in 3.5.</p>
+      <p>Goodreads keeps your shelves and ratings, but not the things OpenShelf adds. To have them on every Mac, turn on <span class="path">Settings → Library → iCloud → Keep in step with my other Macs</span> — on each Mac, signed in to the same iCloud.</p>
+      <p>What travels: notes and quotes, letters, progress history, reading time (so streaks match), the books you stopped reading, Discover's swipes and what it has learnt, and your bingo card.</p>
+      <ul>
+        <li>It goes through an <span class="path">iCloud Drive › OpenShelf › Sync</span> folder. Each Mac writes only its own file, so iCloud never has to choose between two versions.</li>
+        <li>Changes join item by item: the newer edit wins, progress from both Macs is kept, a letter read on one is read on all, and deletions travel too.</li>
+        <li>It syncs a few seconds after a change, when another Mac's changes arrive, when the app comes to the front and every five minutes. <strong>Sync Now</strong> does it straight away.</li>
+      </ul>
+      <p>It needs iCloud Drive on (<span class="path">System Settings → Apple Account → iCloud</span>).</p>
+    </section>
+
     <section id="backup">
       <h2>Export &amp; backup</h2>
       <h3>Export to a spreadsheet</h3>
@@ -537,8 +550,8 @@
       <h3>Backup</h3>
       <p>Your notes, progress history and stopped books exist only on your Mac — Goodreads has nowhere to keep them. Back them up:</p>
       <ul>
-        <li><strong>By hand</strong> — <span class="path">Settings → Backup → Back Up…</span> (or <span class="path">File → Back Up Notes &amp; Progress…</span>) saves a <code>.goodreadsbackup</code> file. <strong>Restore…</strong> puts one back, replacing what's on the Mac.</li>
-        <li><strong>Automatically</strong> — turn on <strong>Back up automatically every week</strong>. Backups go to <span class="path">iCloud Drive › Goodreads Backups</span> (or a folder you choose with <strong>Change…</strong>), and the last eight are kept. <strong>Back Up Now</strong> makes one straight away.</li>
+        <li><strong>By hand</strong> — <span class="path">Settings → Backup → Back Up…</span> (or <span class="path">File → Back Up Notes &amp; Progress…</span>) saves an <code>.openshelfbackup</code> file (older <code>.goodreadsbackup</code> files still restore). <strong>Restore…</strong> puts one back, replacing what's on the Mac.</li>
+        <li><strong>Automatically</strong> — turn on <strong>Back up automatically every week</strong>. Backups go to <span class="path">iCloud Drive › OpenShelf Backups</span> (or a folder you choose with <strong>Change…</strong>), and the last eight are kept. <strong>Back Up Now</strong> makes one straight away.</li>
       </ul>
     </section>
 
