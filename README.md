@@ -30,6 +30,23 @@ same data; old links and `brew` names still work. [Every version](https://tomasm
 - **Works offline**: changes wait and go to Goodreads when you're back online
 - **Widgets, Shortcuts and Siri**, Spotlight, Safari's Share menu and a
   barcode scanner
+- **AI assistants (MCP)**: Claude, Cursor, Hermes and other MCP clients can
+  read your shelves and, when you ask, shelve, rate and update your books
+
+## AI assistants (MCP)
+
+Turn it on in **Settings → Assistants**, then **Copy Configuration** into your
+assistant's MCP settings. The server runs inside the app at
+`http://127.0.0.1:48151/mcp` (Streamable HTTP), only accepts connections from
+your own Mac and needs a bearer token, kept in
+`~/Library/Application Support/GoodreadsGUI/mcp-token`.
+
+| Tools | |
+|---|---|
+| `list_shelves`, `list_shelf`, `currently_reading`, `reading_goal`, `search_library`, `search_goodreads` | read |
+| `add_book`, `add_to_shelf`, `remove_from_shelf`, `update_progress`, `rate_book`, `mark_read` | change your Goodreads account |
+
+More in the [guide](https://tomasmprado.github.io/OpenShelf/docs.html#assistants).
 
 ## Install
 
