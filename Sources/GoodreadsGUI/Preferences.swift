@@ -97,6 +97,14 @@ final class Preferences: ObservableObject {
         didSet { defaults.set(useGoodreadsChallenge, forKey: Keys.useChallenge) }
     }
 
+    /// The local MCP server for AI assistants (Settings → Assistants). Off unless wanted.
+    @Published var mcpServer: Bool {
+        didSet {
+            defaults.set(mcpServer, forKey: Keys.mcpServer)
+            MCPServer.shared.apply()
+        }
+    }
+
     /// The status bar's Browser button, for troubleshooting. Off unless wanted.
     @Published var showBrowserButton: Bool {
         didSet { defaults.set(showBrowserButton, forKey: Keys.browserButton) }
@@ -201,6 +209,7 @@ final class Preferences: ObservableObject {
         static let weekDays = "weeklyReadingDays"
         static let useChallenge = "useGoodreadsChallenge"
         static let browserButton = "showBrowserButton"
+        static let mcpServer = "mcpServer"
         static let syncReadingApps = "syncReadingApps"
         static let priceDrops = "notifyPriceDrops"
         static let koboConnected = "notifyKoboConnected"
@@ -229,6 +238,7 @@ final class Preferences: ObservableObject {
         weeklyReadingDays = (1...7).contains(weekDays) ? weekDays : 5
         useGoodreadsChallenge = defaults.object(forKey: Keys.useChallenge) as? Bool ?? true
         showBrowserButton = defaults.bool(forKey: Keys.browserButton)
+        mcpServer = defaults.bool(forKey: Keys.mcpServer)
         syncReadingApps = defaults.bool(forKey: Keys.syncReadingApps)
         notifyPriceDrops = defaults.bool(forKey: Keys.priceDrops)
         notifyKoboConnected = defaults.object(forKey: Keys.koboConnected) as? Bool ?? true
@@ -322,6 +332,8 @@ struct PreferencesView: View {
             }
             .formStyle(.grouped)
             .tabItem { Label("General", systemImage: "gearshape") }
+            AssistantsSettings()
+                .tabItem { Label("Assistants", systemImage: "sparkles") }
             Form {
             Section {
                 Toggle("Notify me when friends start or finish a book", isOn: Binding(
