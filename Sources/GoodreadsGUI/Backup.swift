@@ -13,7 +13,9 @@ struct BackupFile: Codable {
     /// Namespace → file name → that file's bytes, exactly as the cache keeps them.
     var files: [String: [String: Data]]
 
-    static let fileExtension = "goodreadsbackup"
+    static let fileExtension = "openshelfbackup"
+    /// From before the app was called OpenShelf; still opened.
+    static let oldFileExtension = "goodreadsbackup"
 
     func encoded() throws -> Data {
         let encoder = JSONEncoder()
@@ -57,6 +59,10 @@ enum Backup {
         UTType(filenameExtension: BackupFile.fileExtension, conformingTo: .json) ?? .json
     }
 
+    static var oldContentType: UTType {
+        UTType(filenameExtension: BackupFile.oldFileExtension, conformingTo: .json) ?? .json
+    }
+
     static func make() async -> BackupFile {
         BackupFile(appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
                    files: await DataCache.shared.keptFiles())
@@ -67,7 +73,7 @@ enum Backup {
         let backup = await make()
         let panel = NSSavePanel()
         let day = Date().formatted(.iso8601.year().month().day())
-        panel.nameFieldStringValue = "Goodreads backup \(day).\(BackupFile.fileExtension)"
+        panel.nameFieldStringValue = "OpenShelf backup \(day).\(BackupFile.fileExtension)"
         panel.allowedContentTypes = [contentType]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
@@ -84,7 +90,7 @@ enum Backup {
     /// Asks for a backup file, confirms, then replaces what's on this Mac with it.
     static func restore() async -> LibraryModel.Status? {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [contentType, .json]
+        panel.allowedContentTypes = [contentType, oldContentType, .json]
         panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return nil }
 
@@ -145,10 +151,25 @@ enum AutoBackup {
         let iCloud = home.appendingPathComponent("Library/Mobile Documents/com~apple~CloudDocs", isDirectory: true)
         let base = FileManager.default.fileExists(atPath: iCloud.path)
             ? iCloud : home.appendingPathComponent("Documents", isDirectory: true)
-        return base.appendingPathComponent("Goodreads Backups", isDirectory: true)
+        return base.appendingPathComponent("OpenShelf Backups", isDirectory: true)
     }
 
-    /// A readable place name, e.g. "iCloud Drive › Goodreads Backups".
+    /// Where backups went before the app was called OpenShelf.
+    private static var oldDefaultFolder: URL {
+        defaultFolder.deletingLastPathComponent().appendingPathComponent("Goodreads Backups", isDirectory: true)
+    }
+
+    /// Backups made under the old name move to the new folder, once, so
+    /// they stay together and keep counting towards the eight kept.
+    private static func moveOldFolder() {
+        guard UserDefaults.standard.string(forKey: folderKey) == nil else { return }
+        let manager = FileManager.default
+        let old = oldDefaultFolder, new = defaultFolder
+        guard manager.fileExists(atPath: old.path), !manager.fileExists(atPath: new.path) else { return }
+        try? manager.moveItem(at: old, to: new)
+    }
+
+    /// A readable place name, e.g. "iCloud Drive › OpenShelf Backups".
     static var folderDescription: String {
         let path = folder.path
         let iCloud = FileManager.default.homeDirectoryForCurrentUser
@@ -170,11 +191,12 @@ enum AutoBackup {
     @discardableResult
     static func backUpNow() async -> String? {
         let backup = await Backup.make()
+        moveOldFolder()
         let folder = self.folder
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let stamp = Date().formatted(.iso8601.year().month().day())
-            let file = folder.appendingPathComponent("Goodreads backup \(stamp).\(BackupFile.fileExtension)")
+            let file = folder.appendingPathComponent("OpenShelf backup \(stamp).\(BackupFile.fileExtension)")
             try backup.encoded().write(to: file, options: .atomic)
             UserDefaults.standard.set(Date(), forKey: lastKey)
             trim(folder)
@@ -185,14 +207,25 @@ enum AutoBackup {
         }
     }
 
-    /// Keeps the newest `kept` automatic backups (they sort by date in their names).
+    /// Keeps the newest `kept` automatic backups.
     private static func trim(_ folder: URL) {
         let files = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
-        let backups = files.filter { $0.hasPrefix("Goodreads backup ") && $0.hasSuffix(".\(BackupFile.fileExtension)") }
-            .sorted(by: >)
-        for old in backups.dropFirst(kept) {
+        for old in backupsToRemove(files, keeping: kept) {
             try? FileManager.default.removeItem(at: folder.appendingPathComponent(old))
         }
+    }
+
+    /// The automatic backups beyond the newest `count`, old names included.
+    /// They're ordered by the date in their names.
+    nonisolated static func backupsToRemove(_ names: [String], keeping count: Int) -> [String] {
+        let prefixes = ["OpenShelf backup ", "Goodreads backup "]
+        let extensions = [BackupFile.fileExtension, BackupFile.oldFileExtension]
+        let dated: [(name: String, date: String)] = names.compactMap { name in
+            guard let prefix = prefixes.first(where: name.hasPrefix),
+                  extensions.contains(where: { name.hasSuffix(".\($0)") }) else { return nil }
+            return (name, String(name.dropFirst(prefix.count)))
+        }
+        return dated.sorted { $0.date > $1.date }.dropFirst(count).map(\.name)
     }
 
     /// Checks at launch and then twice a day while the app runs.

@@ -1463,10 +1463,11 @@ final class LibraryModel: ObservableObject {
         abandoned = await AbandonedBooks.all()
     }
 
-    /// Reloads what a backup restore replaced.
+    /// Reloads what a backup restore or iCloud replaced.
     func reloadLocalData() async {
         progressHistory = await ReadingPace.all()
         abandoned = await AbandonedBooks.all()
+        readingLog = await ReadingLog.all()
     }
 
     /// Stars only — doesn't touch shelf membership. See `ShelfService.rate`.

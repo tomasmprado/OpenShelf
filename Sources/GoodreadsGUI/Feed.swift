@@ -213,6 +213,14 @@ final class FeedLearner: ObservableObject {
         }
     }
 
+    /// Takes the saved model again (after iCloud brought one in).
+    func reload() async {
+        guard loaded else { return }
+        if let saved = await DataCache.shared.read(Feed.Model.self, "discover-model", "all", ttl: .infinity)?.value {
+            model = saved
+        }
+    }
+
     func learn(_ item: Recommendation, _ signal: Feed.Signal) {
         model.learn(Feed.features(of: item), label: signal.label, strength: signal.strength)
         Task { await save() }

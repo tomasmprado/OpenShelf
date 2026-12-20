@@ -939,3 +939,15 @@
 "Couldn’t sync “%@”: %@" = "Não foi possível sincronizar “%1$@”: %2$@";
 "Something different, to see if you like it" = "Algo diferente, para ver se gostas";
 "Every day" = "Todos os dias";
+
+/* iCloud sync */
+"iCloud Drive is off on this Mac." = "O iCloud Drive está desligado neste Mac.";
+"another Mac" = "outro Mac";
+"Keep in step with my other Macs" = "Manter igual nos meus outros Macs";
+"Last synced" = "Última sincronização";
+"Syncing…" = "A sincronizar…";
+"Sync Now" = "Sincronizar agora";
+"With" = "Com";
+"iCloud" = "iCloud";
+"Your notes and quotes, letters, progress history, reading time, the books you stopped reading, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads." = "As tuas notas e citações, cartas, histórico de progresso, tempo de leitura, livros que deixaste a meio, os swipes do Descobrir e o que ele aprendeu, e o teu cartão de bingo passam para os teus outros Macs com o mesmo iCloud, através de uma pasta OpenShelf no iCloud Drive. Liga isto em cada Mac. As estantes e as classificações já vêm do Goodreads.";
+"Turn on iCloud Drive in System Settings → Apple Account → iCloud to keep your notes, letters and progress in step with your other Macs." = "Liga o iCloud Drive em Definições do Sistema → Conta Apple → iCloud para manter as tuas notas, cartas e progresso iguais nos teus outros Macs.";

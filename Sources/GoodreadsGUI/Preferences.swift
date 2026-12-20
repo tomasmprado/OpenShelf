@@ -269,6 +269,7 @@ struct PreferencesView: View {
     @State private var cacheBytes: Int?
     @State private var isClearing = false
     @State private var backupMessage: LibraryModel.Status?
+    @ObservedObject private var cloud = CloudSync.shared
     @State private var autoBackup = AutoBackup.isEnabled
     @State private var autoFolder = AutoBackup.folderDescription
     @State private var lastBackup = AutoBackup.lastBackup
@@ -448,6 +449,45 @@ struct PreferencesView: View {
             } footer: {
                 Text("Export Library saves every shelf to one spreadsheet file, close to Goodreads' own export. Signing out keeps your notes and progress history.")
                     .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+
+            Section {
+                Toggle("Keep in step with my other Macs", isOn: Binding(
+                    get: { cloud.isEnabled },
+                    set: { cloud.isEnabled = $0 }
+                ))
+                .disabled(!CloudSync.isAvailable && !cloud.isEnabled)
+                if cloud.isEnabled {
+                    LabeledContent("Last synced") {
+                        HStack(spacing: 8) {
+                            Text(cloud.isSyncing ? String(localized: "Syncing…")
+                                 : cloud.lastSync.map { $0.formatted(date: .abbreviated, time: .shortened) }
+                                 ?? String(localized: "Not yet"))
+                                .foregroundStyle(.secondary)
+                            Button("Sync Now") { Task { await cloud.sync() } }
+                                .disabled(cloud.isSyncing)
+                        }
+                    }
+                    if !cloud.otherMacs.isEmpty {
+                        LabeledContent("With") {
+                            Text(ListFormatter.localizedString(byJoining: cloud.otherMacs))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    if let error = cloud.lastError {
+                        Text(error)
+                            .appFont(size: 11)
+                            .foregroundStyle(.red)
+                    }
+                }
+            } header: {
+                Text("iCloud")
+            } footer: {
+                Text(CloudSync.isAvailable
+                     ? String(localized: "Your notes and quotes, letters, progress history, reading time, the books you stopped reading, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads.")
+                     : String(localized: "Turn on iCloud Drive in System Settings → Apple Account → iCloud to keep your notes, letters and progress in step with your other Macs."))
+                    .appFont(size: 11)
                     .foregroundStyle(.secondary)
             }
 

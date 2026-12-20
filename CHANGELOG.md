@@ -7,6 +7,29 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
+## [3.5.0] — 2026-12-20
+
+### Added
+
+- **iCloud sync between your Macs** (Settings → iCloud, off until you turn
+  it on, on each Mac). Notes and quotes, letters, progress history, reading
+  time (so streaks match), abandoned books, Discover's swipes and what it
+  has learnt, and the bingo card go through an `OpenShelf/Sync` folder in
+  iCloud Drive. Each Mac writes only its own file, so iCloud never has to
+  pick between two versions; changes join item by item (the newer edit
+  wins, progress points from both are kept, a letter read on one Mac is
+  read on all), and deletions travel too. Syncs a few seconds after a
+  change, when another Mac's file arrives, when the app comes to the front
+  and every five minutes. It uses iCloud Drive rather than CloudKit, which
+  needs an Apple-signed app.
+
+### Changed
+
+- Backups are called `OpenShelf backup <date>.openshelfbackup` and go to
+  `iCloud Drive › OpenShelf Backups`. The old `Goodreads Backups` folder
+  moves there the first time, old `.goodreadsbackup` files still restore,
+  and both count towards the eight kept.
+
 ## [3.4.0] — 2026-12-20
 
 ### Added
