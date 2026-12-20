@@ -7,9 +7,8 @@ Goodreads / Native GoodReads.)
 [Guide](https://tomasmprado.github.io/OpenShelf/docs.html) ·
 [What's new](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
-**Latest:** 3.4 — AI assistants: Claude, Cursor, Hermes and other MCP
-clients can read your shelves and, when you ask, shelve, rate and update
-your books. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
+**Latest:** 3.5 — your notes, letters, progress, streaks and Discover stay in
+step between your Macs through iCloud Drive. 3.4 added AI assistants (MCP). [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
 ## Features
 
@@ -28,6 +27,8 @@ your books. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.ht
 - **Stats**: yearly goal, reading time, streaks, where your authors come from,
   and Your Year in Books
 - **Notes, quotes and highlights** from Apple Books, Kobo, Calibre or Kindle
+- **iCloud sync between your Macs**: notes, quotes, letters, progress,
+  reading time, Discover and your bingo card
 - **Works offline**: changes wait and go to Goodreads when you're back online
 - **Widgets, Shortcuts and Siri**, Spotlight, Safari's Share menu and a
   barcode scanner

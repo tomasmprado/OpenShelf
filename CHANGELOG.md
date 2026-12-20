@@ -11,7 +11,7 @@ added in that diff, meaning `v1.0.0` predates all of it.
 
 ### Added
 
-- **iCloud sync between your Macs** (Settings → iCloud, off until you turn
+- **iCloud sync between your Macs** (Settings → Library → iCloud, off until you turn
   it on, on each Mac). Notes and quotes, letters, progress history, reading
   time (so streaks match), abandoned books, Discover's swipes and what it
   has learnt, and the bingo card go through an `OpenShelf/Sync` folder in
