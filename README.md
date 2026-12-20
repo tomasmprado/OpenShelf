@@ -7,8 +7,9 @@ Goodreads / Native GoodReads.)
 [Guide](https://tomasmprado.github.io/OpenShelf/docs.html) ·
 [What's new](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
-**Latest:** 3.3 — the app is now called OpenShelf, with a new icon. Same app,
-same data; old links and `brew` names still work. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
+**Latest:** 3.4 — AI assistants: Claude, Cursor, Hermes and other MCP
+clients can read your shelves and, when you ask, shelve, rate and update
+your books. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
 ## Features
 
