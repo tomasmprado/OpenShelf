@@ -119,7 +119,16 @@ enum MCPTools {
         let properties: [String: Any]
         let required: [String]
         let readOnly: Bool
+        var destructive = false
         let run: @MainActor (Arguments) async throws -> Any
+
+        init(name: String, title: String, description: String, properties: [String: Any],
+             required: [String], readOnly: Bool, destructive: Bool = false,
+             run: @escaping @MainActor (Arguments) async throws -> Any) {
+            self.name = name; self.title = title; self.description = description
+            self.properties = properties; self.required = required
+            self.readOnly = readOnly; self.destructive = destructive; self.run = run
+        }
 
         var schema: [String: Any] {
             [
@@ -127,7 +136,7 @@ enum MCPTools {
                 "title": title,
                 "description": description,
                 "inputSchema": ["type": "object", "properties": properties, "required": required],
-                "annotations": ["title": title, "readOnlyHint": readOnly, "destructiveHint": false,
+                "annotations": ["title": title, "readOnlyHint": readOnly, "destructiveHint": destructive,
                                 "openWorldHint": true]
             ]
         }
@@ -232,8 +241,47 @@ enum MCPTools {
             try await requireSignIn()
             let id = try args.requiredString("book_id")
             let shelf = try findShelf(try args.requiredString("shelf"))
-            _ = try await ShelfService.add(bookID: id, to: shelf)
-            return "Book \(id) is now on \(shelf.title)."
+            let before = shelvesHolding(id)
+            let verification = try await ShelfService.add(bookID: id, to: shelf)
+            await refresh(before + [shelf])
+            let title = knownTitle(id) ?? id
+            return verification == .confirmed
+                ? "“\(title)” is now on \(shelf.title)."
+                : "Sent “\(title)” to \(shelf.title); Goodreads didn’t confirm it yet."
+        },
+        Tool(name: "remove_from_shelf", title: "Remove a book from a shelf",
+             description: "Takes a book off a shelf in the user's Goodreads account. On Want to Read, Currently Reading or Read this removes it from the library (and its rating/review).",
+             properties: ["book_id": bookID, "shelf": shelfArg], required: ["book_id", "shelf"],
+             readOnly: false, destructive: true) { args in
+            try await requireSignIn()
+            let id = try args.requiredString("book_id")
+            let shelf = try findShelf(try args.requiredString("shelf"))
+            let title = knownTitle(id) ?? id
+            let verification = try await ShelfService.remove(bookID: id, from: shelf)
+            await refresh([shelf])
+            return verification == .confirmed
+                ? "Removed “\(title)” from \(shelf.title)."
+                : "Asked Goodreads to remove “\(title)” from \(shelf.title); not confirmed yet."
+        },
+        Tool(name: "add_book", title: "Find and shelve a book",
+             description: "Searches Goodreads for a title (and optional author) and puts the best match on a shelf. Returns which book it picked.",
+             properties: ["title": ["type": "string"], "author": ["type": "string"], "shelf": shelfArg],
+             required: ["title", "shelf"], readOnly: false) { args in
+            try await requireSignIn()
+            let title = try args.requiredString("title")
+            let author = args.string("author")
+            let shelf = try findShelf(try args.requiredString("shelf"))
+            var results = try await SearchClient.search(title)
+            if let author, bestMatch(results, title: title, author: author).map({ !authorMatches($0, author) }) ?? true {
+                results += try await SearchClient.search("\(title) \(author)")
+            }
+            guard let pick = bestMatch(results, title: title, author: author), let id = pick.goodreadsID else {
+                throw AppError(verbatim: "Nothing on Goodreads matches “\(title)”.")
+            }
+            let before = shelvesHolding(id)
+            try await ShelfService.add(bookID: id, to: shelf)
+            await refresh(before + [shelf])
+            return ["book_id": id, "title": pick.title, "author": pick.author, "shelf": shelf.name] as [String: Any]
         },
         Tool(name: "update_progress", title: "Update reading progress",
              description: "Sets how far the user is in a book on Currently Reading, by percent or page.",
@@ -267,6 +315,7 @@ enum MCPTools {
                                dateRead: Date(), note: args.string("note") ?? "")
             try checkStatus(model)
             await model.loadCurrentlyReading(force: true)
+            await refresh([.read])
             return model.status?.text ?? "Marked “\(title)” as read."
         },
         Tool(name: "rate_book", title: "Rate a book",
@@ -279,6 +328,7 @@ enum MCPTools {
                 throw AppError(verbatim: "stars must be 1 to 5.")
             }
             try await ShelfService.rate(bookID: id, stars: stars)
+            await refresh(shelvesHolding(id))
             return "Rated “\(knownTitle(id) ?? id)” \(stars)★."
         }
     ] }
@@ -326,6 +376,55 @@ enum MCPTools {
         if let date = entry.dateAdded, !date.isEmpty { row["date_added"] = date }
         if let isbn = entry.isbn13 ?? entry.isbn, !isbn.isEmpty { row["isbn"] = isbn }
         return row
+    }
+
+    /// The search result most likely to be the book asked for: the right
+    /// author first, then the closest title, never a study guide when the
+    /// real thing is there.
+    static func bestMatch(_ books: [Book], title: String, author: String?) -> Book? {
+        let wanted = fold(title)
+        let guide = ["sparknotes", "study guide", "cliffsnotes", "summary", "novel ideas", "analysis", "resumo"]
+        func score(_ book: Book) -> Int {
+            let name = fold(book.title)
+            var points = 0
+            if let author, authorMatches(book, author) { points += 100 }
+            if name == wanted { points += 40 } else if name.hasPrefix(wanted) { points += 25 }
+            else if name.contains(wanted) { points += 10 }
+            if guide.contains(where: name.contains) { points -= 80 }
+            return points
+        }
+        return books.enumerated().max { a, b in
+            let (sa, sb) = (score(a.element), score(b.element))
+            return sa == sb ? a.offset > b.offset : sa < sb   // ties: Goodreads' order
+        }?.element
+    }
+
+    static func authorMatches(_ book: Book, _ author: String) -> Bool {
+        let have = fold(book.author)
+        let parts = fold(author).split(separator: " ").filter { $0.count > 2 }
+        return !parts.isEmpty && parts.allSatisfy { have.contains($0) }
+    }
+
+    private static func fold(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .replacingOccurrences(of: "[^a-z0-9 ]", with: " ", options: .regularExpression)
+            .split(separator: " ").joined(separator: " ")
+    }
+
+    /// Shelves whose cache has this book.
+    private static func shelvesHolding(_ id: String) -> [Shelf] {
+        (LibraryModel.shared.shelves + Shelf.builtIn).filter { shelf in
+            ShelfCache.read(shelf)?.entries.contains { $0.bookID == id } ?? false
+        }
+    }
+
+    /// Re-reads shelves after a write, so the next read tool (and the window)
+    /// sees the change. Failures are fine: the cache just stays as it was.
+    private static func refresh(_ shelves: [Shelf]) async {
+        var seen = Set<String>()
+        for shelf in shelves where seen.insert(shelf.name).inserted {
+            if let fresh = try? await ShelfLibrary.load(shelf) { ShelfCache.write(fresh, for: shelf) }
+        }
     }
 
     private static func shelvedIDs() -> [String: String] {

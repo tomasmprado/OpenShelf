@@ -14,8 +14,9 @@ added in that diff, meaning `v1.0.0` predates all of it.
 - **MCP server for AI assistants** (Settings → Assistants, off until you
   turn it on). Claude, Hermes, Cursor and other Model Context Protocol
   clients can list your shelves, see what you're reading and your goal,
-  search your library or Goodreads, and — when you ask them — add books to
-  shelves, update progress, rate and mark books as read, all through the
+  search your library or Goodreads, and — when you ask them — find a book
+  by title and shelve it, add or remove books from shelves, update
+  progress, rate and mark books as read, all through the
   app's signed-in session. Streamable HTTP on `http://127.0.0.1:48151/mcp`,
   loopback only, with a bearer token kept in
   `~/Library/Application Support/GoodreadsGUI/mcp-token` (mode 0600);
