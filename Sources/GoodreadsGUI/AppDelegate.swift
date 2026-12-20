@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         CloudSync.shared.start()
         ReadingAppsSync.shared.start()
         PriceWatch.start()
+        MCPServer.shared.apply()
+        Keychain.write("", for: "mcp-token")   // early builds kept the MCP token there
         // Suggestions and authors' countries get ready in the background,
         // window open or not.
         Task {

@@ -1,0 +1,349 @@
+import Foundation
+
+/// The JSON-RPC side of the MCP server: `initialize`, `tools/list` and
+/// `tools/call`. Runs on the main actor, through `LibraryModel` and the
+/// signed-in `WebSession`, exactly like the buttons in the window.
+@MainActor
+enum MCPTools {
+    static let supportedVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
+
+    // MARK: JSON-RPC
+
+    /// The reply body for one POST, or nil when it only held notifications.
+    static func handle(_ body: Data) async -> Data? {
+        guard let json = try? JSONSerialization.jsonObject(with: body) else {
+            return encode(failure(id: NSNull(), code: -32700, message: "Parse error"))
+        }
+        if let batch = json as? [[String: Any]] {
+            var replies: [[String: Any]] = []
+            for message in batch {
+                if let reply = await reply(to: message) { replies.append(reply) }
+            }
+            return replies.isEmpty ? nil : encode(replies)
+        }
+        guard let message = json as? [String: Any] else {
+            return encode(failure(id: NSNull(), code: -32600, message: "Invalid Request"))
+        }
+        return await reply(to: message).map(encode)
+    }
+
+    private static func reply(to message: [String: Any]) async -> [String: Any]? {
+        // Notifications (and replies to requests we never make) get no answer.
+        guard let id = message["id"], let method = message["method"] as? String else { return nil }
+        let params = message["params"] as? [String: Any] ?? [:]
+
+        switch method {
+        case "initialize":
+            let asked = params["protocolVersion"] as? String ?? ""
+            let version = supportedVersions.contains(asked) ? asked : supportedVersions[0]
+            let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
+            return success(id: id, result: [
+                "protocolVersion": version,
+                "capabilities": ["tools": ["listChanged": false]],
+                "serverInfo": ["name": "OpenShelf", "title": "OpenShelf (Goodreads)", "version": appVersion],
+                "instructions": """
+                    OpenShelf is the user's Goodreads library on this Mac. Read tools use the app's cache \
+                    (pass refresh=true for fresh data). Write tools change the user's real Goodreads account: \
+                    only call them when the user asked for that change. Book ids are Goodreads book ids; \
+                    get them from list_shelf, currently_reading, search_library or search_goodreads.
+                    """
+            ])
+        case "ping":
+            return success(id: id, result: [:])
+        case "tools/list":
+            return success(id: id, result: ["tools": tools.map(\.schema)])
+        case "tools/call":
+            guard let name = params["name"] as? String, let tool = tools.first(where: { $0.name == name }) else {
+                return failure(id: id, code: -32602, message: "Unknown tool")
+            }
+            let arguments = params["arguments"] as? [String: Any] ?? [:]
+            do {
+                let output = try await tool.run(Arguments(arguments))
+                return success(id: id, result: ["content": [["type": "text", "text": text(output)]], "isError": false])
+            } catch {
+                return success(id: id, result: ["content": [["type": "text", "text": error.localizedDescription]],
+                                                "isError": true])
+            }
+        default:
+            return failure(id: id, code: -32601, message: "Method not found: \(method)")
+        }
+    }
+
+    private static func success(id: Any, result: [String: Any]) -> [String: Any] {
+        ["jsonrpc": "2.0", "id": id, "result": result]
+    }
+
+    private static func failure(id: Any, code: Int, message: String) -> [String: Any] {
+        ["jsonrpc": "2.0", "id": id, "error": ["code": code, "message": message]]
+    }
+
+    private static func encode(_ object: Any) -> Data {
+        (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
+    }
+
+    private static func text(_ object: Any) -> String {
+        if let string = object as? String { return string }
+        guard JSONSerialization.isValidJSONObject(object),
+              let data = try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys]),
+              let string = String(data: data, encoding: .utf8) else { return "\(object)" }
+        return string
+    }
+
+    // MARK: Tools
+
+    struct Arguments {
+        let raw: [String: Any]
+        init(_ raw: [String: Any]) { self.raw = raw }
+
+        func string(_ key: String) -> String? {
+            (raw[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty
+                ?? (raw[key] as? NSNumber)?.stringValue
+        }
+        func requiredString(_ key: String) throws -> String {
+            guard let value = string(key) else { throw AppError(verbatim: "Missing argument “\(key)”.") }
+            return value
+        }
+        func int(_ key: String) -> Int? {
+            if let number = raw[key] as? NSNumber { return number.intValue }
+            return (raw[key] as? String).flatMap { Int($0) }
+        }
+        func bool(_ key: String) -> Bool {
+            (raw[key] as? Bool) ?? ((raw[key] as? String) == "true")
+        }
+    }
+
+    struct Tool {
+        let name: String
+        let title: String
+        let description: String
+        let properties: [String: Any]
+        let required: [String]
+        let readOnly: Bool
+        let run: @MainActor (Arguments) async throws -> Any
+
+        var schema: [String: Any] {
+            [
+                "name": name,
+                "title": title,
+                "description": description,
+                "inputSchema": ["type": "object", "properties": properties, "required": required],
+                "annotations": ["title": title, "readOnlyHint": readOnly, "destructiveHint": false,
+                                "openWorldHint": true]
+            ]
+        }
+    }
+
+    private static let bookID: [String: Any] = ["type": "string", "description": "Goodreads book id"]
+    private static let shelfArg: [String: Any] = [
+        "type": "string",
+        "description": "Shelf: to-read (Want to Read), currently-reading, read, or a custom shelf's name"
+    ]
+
+    static var tools: [Tool] { [
+        Tool(name: "list_shelves", title: "List shelves",
+             description: "The user's Goodreads shelves with how many books each has.",
+             properties: [:], required: [], readOnly: true) { _ in
+            let model = LibraryModel.shared
+            if model.shelves.count <= Shelf.builtIn.count, model.loggedIn { await model.refreshShelfList() }
+            return model.shelves.map { shelf -> [String: Any] in
+                var row: [String: Any] = ["shelf": shelf.name, "title": shelf.title]
+                if let count = shelf.count ?? ShelfCache.read(shelf)?.entries.count { row["books"] = count }
+                return row
+            }
+        },
+        Tool(name: "list_shelf", title: "List books on a shelf",
+             description: "Books on one shelf, newest first as Goodreads lists them. Optional filter by title, author or ISBN.",
+             properties: ["shelf": shelfArg,
+                          "query": ["type": "string", "description": "Filter by title, author or ISBN"],
+                          "limit": ["type": "integer", "description": "Most books to return (default 50, max 1000)"],
+                          "refresh": ["type": "boolean", "description": "Fetch from Goodreads instead of the cache"]],
+             required: ["shelf"], readOnly: true) { args in
+            let shelf = try findShelf(try args.requiredString("shelf"))
+            let (entries, fetched) = try await entries(of: shelf, refresh: args.bool("refresh"))
+            let query = args.string("query") ?? ""
+            let matching = entries.filter { $0.matches(query) }
+            let limit = min(max(args.int("limit") ?? 50, 1), 1000)
+            return ["shelf": shelf.name, "total": matching.count, "returned": min(limit, matching.count),
+                    "updated": ISO8601DateFormatter().string(from: fetched),
+                    "books": matching.prefix(limit).map(describe)] as [String: Any]
+        },
+        Tool(name: "currently_reading", title: "Currently reading",
+             description: "Books on Currently Reading with progress and an estimated finish date.",
+             properties: ["refresh": ["type": "boolean", "description": "Fetch from Goodreads first"]],
+             required: [], readOnly: true) { args in
+            let model = LibraryModel.shared
+            if args.bool("refresh") || model.currentlyReading.isEmpty {
+                await model.loadCurrentlyReading(force: args.bool("refresh"))
+            }
+            let books = model.currentlyReading.isEmpty
+                ? (ShelfCache.read(.currentlyReading)?.entries ?? []) : model.currentlyReading
+            return books.map { entry -> [String: Any] in
+                var row = describe(entry)
+                if let date = model.finishEstimate(for: entry) {
+                    row["estimated_finish"] = ISO8601DateFormatter().string(from: date)
+                }
+                return row
+            }
+        },
+        Tool(name: "reading_goal", title: "Reading goal",
+             description: "Books read this year against the yearly goal, and whether the user is ahead or behind.",
+             properties: [:], required: [], readOnly: true) { _ in
+            let model = LibraryModel.shared
+            if model.readingStats == nil { await model.loadStats() }
+            let read = model.readThisYear
+            let goal = Preferences.shared.yearlyGoal
+            return ["read_this_year": read, "goal": goal,
+                    "expected_by_today": ReadingStats.expectedByToday(goal: goal),
+                    "ahead_by": read - ReadingStats.expectedByToday(goal: goal)] as [String: Any]
+        },
+        Tool(name: "search_library", title: "Search my library",
+             description: "Finds books by title, author or ISBN across all of the user's cached shelves.",
+             properties: ["query": ["type": "string", "description": "Title, author or ISBN"]],
+             required: ["query"], readOnly: true) { args in
+            let query = try args.requiredString("query")
+            var hits: [[String: Any]] = []
+            for shelf in LibraryModel.shared.shelves {
+                for entry in ShelfCache.read(shelf)?.entries ?? [] where entry.matches(query) {
+                    var row = describe(entry)
+                    row["shelf"] = shelf.name
+                    hits.append(row)
+                }
+            }
+            return hits.isEmpty ? "No book on your shelves matches “\(query)”." as Any : hits as Any
+        },
+        Tool(name: "search_goodreads", title: "Search Goodreads",
+             description: "Searches all of Goodreads for books, returning ids that the write tools accept.",
+             properties: ["query": ["type": "string", "description": "Title, author or ISBN"]],
+             required: ["query"], readOnly: true) { args in
+            let books = try await SearchClient.search(try args.requiredString("query"))
+            let shelved = shelvedIDs()
+            return books.prefix(20).map { book -> [String: Any] in
+                var row: [String: Any] = ["book_id": book.goodreadsID ?? book.id, "title": book.title,
+                                          "author": book.author]
+                if let rating = book.rating { row["average_rating"] = rating }
+                if let shelf = shelved[book.goodreadsID ?? book.id] { row["on_shelf"] = shelf }
+                return row
+            }
+        },
+        Tool(name: "add_to_shelf", title: "Add a book to a shelf",
+             description: "Puts a book on a shelf in the user's Goodreads account (moves it off its old exclusive shelf).",
+             properties: ["book_id": bookID, "shelf": shelfArg], required: ["book_id", "shelf"],
+             readOnly: false) { args in
+            try await requireSignIn()
+            let id = try args.requiredString("book_id")
+            let shelf = try findShelf(try args.requiredString("shelf"))
+            _ = try await ShelfService.add(bookID: id, to: shelf)
+            return "Book \(id) is now on \(shelf.title)."
+        },
+        Tool(name: "update_progress", title: "Update reading progress",
+             description: "Sets how far the user is in a book on Currently Reading, by percent or page.",
+             properties: ["book_id": bookID,
+                          "percent": ["type": "integer", "minimum": 0, "maximum": 100],
+                          "page": ["type": "integer", "minimum": 0],
+                          "note": ["type": "string", "description": "Optional status note"]],
+             required: ["book_id"], readOnly: false) { args in
+            let model = try await requireSignIn()
+            let id = try args.requiredString("book_id")
+            let percent = args.int("percent"), page = args.int("page")
+            guard percent != nil || page != nil else { throw AppError(verbatim: "Give percent or page.") }
+            if model.currentlyReading.isEmpty { await model.loadCurrentlyReading() }
+            guard let entry = model.currentlyReading.first(where: { $0.bookID == id }) else {
+                throw AppError(verbatim: "Book \(id) isn’t on Currently Reading.")
+            }
+            await model.updateProgress(entry, percent: percent, page: page, note: args.string("note") ?? "")
+            try checkStatus(model)
+            return model.status?.text ?? "Updated “\(entry.title)”."
+        },
+        Tool(name: "mark_read", title: "Mark a book as read",
+             description: "Moves a book to Read with today's date and an optional 1–5 star rating and note.",
+             properties: ["book_id": bookID,
+                          "rating": ["type": "integer", "minimum": 1, "maximum": 5],
+                          "note": ["type": "string", "description": "Optional review/note"]],
+             required: ["book_id"], readOnly: false) { args in
+            let model = try await requireSignIn()
+            let id = try args.requiredString("book_id")
+            let title = knownTitle(id) ?? id
+            await model.finish(bookID: id, title: title, rating: args.int("rating").map { min(max($0, 1), 5) },
+                               dateRead: Date(), note: args.string("note") ?? "")
+            try checkStatus(model)
+            await model.loadCurrentlyReading(force: true)
+            return model.status?.text ?? "Marked “\(title)” as read."
+        },
+        Tool(name: "rate_book", title: "Rate a book",
+             description: "Gives a book 1–5 stars on Goodreads.",
+             properties: ["book_id": bookID, "stars": ["type": "integer", "minimum": 1, "maximum": 5]],
+             required: ["book_id", "stars"], readOnly: false) { args in
+            try await requireSignIn()
+            let id = try args.requiredString("book_id")
+            guard let stars = args.int("stars"), (1...5).contains(stars) else {
+                throw AppError(verbatim: "stars must be 1 to 5.")
+            }
+            try await ShelfService.rate(bookID: id, stars: stars)
+            return "Rated “\(knownTitle(id) ?? id)” \(stars)★."
+        }
+    ] }
+
+    // MARK: Helpers
+
+    @discardableResult
+    private static func requireSignIn() async throws -> LibraryModel {
+        let model = LibraryModel.shared
+        if !model.loggedIn { await model.checkSession() }
+        guard model.loggedIn else { throw AppError(verbatim: "Sign in to Goodreads in OpenShelf first.") }
+        return model
+    }
+
+    private static func checkStatus(_ model: LibraryModel) throws {
+        if let status = model.status, status.isError { throw AppError(verbatim: status.text) }
+    }
+
+    static func findShelf(_ name: String) throws -> Shelf {
+        let wanted = name.lowercased().replacingOccurrences(of: " ", with: "-")
+        let aliases = ["want-to-read": "to-read", "wanttoread": "to-read", "reading": "currently-reading",
+                       "lidos": "read", "quero-ler": "to-read", "a-ler": "currently-reading"]
+        let slug = aliases[wanted] ?? wanted
+        let all = LibraryModel.shared.shelves + Shelf.builtIn
+        if let shelf = all.first(where: { $0.name.lowercased() == slug || $0.title.lowercased() == name.lowercased()
+                                          || $0.label.lowercased() == name.lowercased() }) {
+            return shelf
+        }
+        throw AppError(verbatim: "No shelf called “\(name)”. Shelves: \(all.map(\.name).joined(separator: ", ")).")
+    }
+
+    private static func entries(of shelf: Shelf, refresh: Bool) async throws -> ([ShelfEntry], Date) {
+        if !refresh, let cached = ShelfCache.read(shelf) { return (cached.entries, cached.fetched) }
+        try await requireSignIn()
+        let fetched = try await ShelfLibrary.load(shelf)
+        ShelfCache.write(fetched, for: shelf)
+        return (fetched, Date())
+    }
+
+    private static func describe(_ entry: ShelfEntry) -> [String: Any] {
+        var row: [String: Any] = ["book_id": entry.bookID, "title": entry.title, "author": entry.author]
+        if let rating = entry.rating, rating > 0 { row["my_rating"] = rating }
+        if let progress = entry.progress { row["progress_percent"] = progress }
+        if let date = entry.dateRead, !date.isEmpty { row["date_read"] = date }
+        if let date = entry.dateAdded, !date.isEmpty { row["date_added"] = date }
+        if let isbn = entry.isbn13 ?? entry.isbn, !isbn.isEmpty { row["isbn"] = isbn }
+        return row
+    }
+
+    private static func shelvedIDs() -> [String: String] {
+        var ids: [String: String] = [:]
+        for shelf in Shelf.builtIn {
+            for entry in ShelfCache.read(shelf)?.entries ?? [] { ids[entry.bookID] = shelf.name }
+        }
+        return ids
+    }
+
+    private static func knownTitle(_ id: String) -> String? {
+        for shelf in LibraryModel.shared.shelves + Shelf.builtIn {
+            if let entry = ShelfCache.read(shelf)?.entries.first(where: { $0.bookID == id }) { return entry.title }
+        }
+        return nil
+    }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
+}
