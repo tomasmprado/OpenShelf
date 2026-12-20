@@ -74,7 +74,7 @@
     <p>Around your Mac</p>
     <ol>
       <li><a href="#widgets">Widgets</a></li>
-      <li><a href="#shortcuts">Shortcuts &amp; Siri</a></li>
+      <li><a href="#shortcuts">Shortcuts &amp; Siri</a></li><li><a href="#assistants">AI assistants (MCP)</a></li>
       <li><a href="#share">Safari &amp; Share</a></li>
       <li><a href="#notifications">Notifications</a></li>
       <li><a href="#spotlight">Spotlight</a></li>
@@ -108,7 +108,7 @@
         <li><a href="#book-details">Book details</a></li><li><a href="#shelf-helpers">Pick for Me &amp; Rate Unrated</a></li><li><a href="#search">Search</a></li><li><a href="#barcode">Scan a barcode</a></li><li><a href="#suggestions">Suggestions</a></li><li><a href="#discover">Discover</a></li><li><a href="#bingo">Bingo</a></li>
         <li><a href="#friends">Friends</a></li><li><a href="#profiles">Profiles &amp; authors</a></li><li><a href="#stores">Where to get it</a></li><li><a href="#stats">Stats &amp; goal</a></li><li><a href="#year">Year in Books</a></li>
         <li><a href="#notes">Notes</a></li><li><a href="#letters">Letters &amp; On this day</a></li><li><a href="#highlights">Importing highlights</a></li><li><a href="#copies">Your copy of a book</a></li><li><a href="#reading-apps">Apple Books, Kobo &amp; Calibre</a></li><li><a href="#kobo">Syncing a Kobo</a></li><li><a href="#calibre">Calibre</a></li><li><a href="#widgets">Widgets</a></li>
-        <li><a href="#shortcuts">Shortcuts &amp; Siri</a></li><li><a href="#share">Safari &amp; Share</a></li><li><a href="#notifications">Notifications</a></li>
+        <li><a href="#shortcuts">Shortcuts &amp; Siri</a></li><li><a href="#assistants">AI assistants (MCP)</a></li><li><a href="#share">Safari &amp; Share</a></li><li><a href="#notifications">Notifications</a></li>
         <li><a href="#spotlight">Spotlight</a></li><li><a href="#offline">Working offline</a></li><li><a href="#backup">Export &amp; backup</a></li><li><a href="#settings">Settings</a></li>
         <li><a href="#text-size">Text size</a></li><li><a href="#keyboard">Keyboard shortcuts</a></li><li><a href="#updates">Updates</a></li>
         <li><a href="#privacy">Privacy</a></li><li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -481,6 +481,23 @@
         <tr><td>Reading Goal Status</td><td>Books this year against your goal.</td></tr>
       </table></div>
       <p>You can also ask Siri, in English — for example <em>"What am I reading in OpenShelf"</em> or <em>"Update my reading progress in OpenShelf"</em>.</p>
+    </section>
+
+    <section id="assistants">
+      <h2>AI assistants (MCP)</h2>
+      <p class="version-date">In the next version — already on <code>main</code> if you build from source.</p>
+      <p>OpenShelf can talk to AI assistants that speak the <strong>Model Context Protocol</strong> — Claude, Cursor, Hermes and others. Turn it on in <span class="path">Settings → Assistants</span>; it's off until you do.</p>
+      <div class="table-wrap"><table>
+        <tr><th>Tool</th><th>What it does</th></tr>
+        <tr><td>list_shelves, list_shelf</td><td>Your shelves, and the books on one (filter by title, author or ISBN).</td></tr>
+        <tr><td>currently_reading, reading_goal</td><td>What you're reading with progress and finish dates; your goal and pace.</td></tr>
+        <tr><td>search_library, search_goodreads</td><td>Find a book on your shelves, or anywhere on Goodreads.</td></tr>
+        <tr><td>add_book, add_to_shelf, remove_from_shelf</td><td>Find a book by title and shelve it; add or remove books from shelves.</td></tr>
+        <tr><td>update_progress, rate_book, mark_read</td><td>Set your progress, give stars, move a book to Read.</td></tr>
+      </table></div>
+      <p>The tools that change your account are marked as such, so assistants ask before using them. Everything goes through the app's own sign-in, the same way the buttons in the window do.</p>
+      <p><strong>Connecting.</strong> In <span class="path">Settings → Assistants</span>, click <strong>Copy Configuration</strong> and paste it into your assistant's MCP settings. The server is at <code>http://127.0.0.1:48151/mcp</code> and needs the token shown there.</p>
+      <p><strong>Privacy.</strong> Only apps on your own Mac can connect — nothing on your network or the internet can reach it — and only with the token, which is kept in <code>~/Library/Application Support/GoodreadsGUI/mcp-token</code>, readable only by you. <strong>New Token</strong> disconnects every assistant using the old one. It works while OpenShelf is open.</p>
     </section>
 
     <section id="share">
