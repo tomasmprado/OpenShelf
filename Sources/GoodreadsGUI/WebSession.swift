@@ -35,10 +35,85 @@ final class WebSession: NSObject, ObservableObject {
         )
         super.init()
 
-        // Goodreads serves a degraded page to unrecognised agents.
-        webView.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-            + "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+        webView.customUserAgent = Self.userAgent
         webView.navigationDelegate = self
+        webView.configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "robotCheck")
+    }
+
+    // Goodreads serves a degraded page to unrecognised agents.
+    private static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        + "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15"
+
+    // MARK: - Goodreads' robot check
+
+    // Goodreads sometimes answers with a page that checks the browser and then
+    // loads the real one, a second or two later. Leaving it before that means
+    // never getting past it; and a `fetch` gets an empty answer that says it's
+    // fine (HTTP 202), even for a review that wasn't posted.
+
+    private var robotCheck: Task<Bool, Never>?
+
+    /// Waits for the check to give way to the real page. False when it wants
+    /// a person, or takes too long.
+    private static func outlastRobotCheck(in web: WKWebView) async -> Bool {
+        var state: String?
+        let started = Date()
+        defer {
+            let seconds = Int(Date().timeIntervalSince(started))
+            if seconds > 2 { Diagnostics.shared.log("waited for \(web.url?.path ?? "a page")", "\(seconds)s — \(state ?? "no answer")", ok: state == "page") }
+        }
+        for turn in 1...100 {
+            // `gokuProps` is what the check's page is set up with. An error
+            // means the page is just being replaced.
+            state = try? await web.callAsyncJavaScript(
+                "return window.gokuProps ? 'check' : location.host && document.readyState === 'complete' ? 'page' : 'loading'",
+                arguments: [:], in: nil, contentWorld: .page) as? String
+            if state == "page" { return true }
+            // It usually takes a second or two, but now and then gets stuck.
+            if state == "check", turn % 25 == 0 { web.reload() }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        return state != "check"
+    }
+
+    /// Gets past the check in a web view of its own, with the same cookies, so
+    /// whatever the main one is showing stays put. One at a time.
+    private func passRobotCheck() async -> Bool {
+        if let robotCheck { return await robotCheck.value }
+        let task = Task { () -> Bool in
+            let config = WKWebViewConfiguration()
+            config.websiteDataStore = webView.configuration.websiteDataStore
+            let web = WKWebView(frame: webView.frame, configuration: config)
+            web.customUserAgent = Self.userAgent
+            web.load(URLRequest(url: URL(string: "https://www.goodreads.com/review/list")!))
+            let passed = await Self.outlastRobotCheck(in: web)
+            Diagnostics.shared.log("robot check", passed ? "passed" : "not passed", ok: passed)
+            return passed
+        }
+        robotCheck = task
+        defer { robotCheck = nil }
+        return await task.value
+    }
+
+    private static var robotCheckMessage: String {
+        String(localized: "Goodreads is checking that you’re not a robot. Try again in a few minutes; if it goes on, turn on the Browser button in Settings → Troubleshooting and finish the check there.")
+    }
+
+    /// Goes before every script: a `fetch` that gets past the check and asks
+    /// again, or fails, but never takes the check for an answer.
+    private var checkedFetch: String {
+        """
+        const fetch = async (...request) => {
+            const checking = (r) => r.headers.get('x-amzn-waf-action');
+            let response = await window.fetch(...request);
+            if (checking(response) && await webkit.messageHandlers.robotCheck.postMessage(0)) {
+                response = await window.fetch(...request);
+            }
+            if (checking(response)) throw new Error(\(jsLiteral(for: Self.robotCheckMessage)));
+            return response;
+        };
+
+        """
     }
 
     // MARK: - Exclusive access
@@ -121,12 +196,23 @@ final class WebSession: NSObject, ObservableObject {
             let pending = PendingLoad(navigation: navigation, continuation: continuation)
             pendingLoad = pending
 
-            let bound = netTimeout + 20
+            let end = Date().addingTimeInterval(netTimeout + 20)
             Task { [weak self] in
-                try? await Task.sleep(for: .seconds(bound))
+                while Date() < end {
+                    try? await Task.sleep(for: .seconds(1))
+                    guard let self, self.pendingLoad?.id == pending.id else { return }
+                    // The robot check reloads its page at once, and WebKit then
+                    // never says how the navigation it replaced ended.
+                    if !self.webView.isLoading {
+                        Diagnostics.shared.log("page", "\(self.webView.url?.path ?? "-") loaded without saying so")
+                        self.pendingLoad = nil
+                        return pending.continuation.resume()
+                    }
+                }
                 self?.timeoutIfStillPending(pending.id)
             }
         }
+        guard await Self.outlastRobotCheck(in: webView) else { throw AppError(verbatim: Self.robotCheckMessage) }
     }
 
     private func timeoutIfStillPending(_ id: UUID) {
@@ -160,6 +246,7 @@ final class WebSession: NSObject, ObservableObject {
                   arguments: [String: Any] = [:],
                   label: String = "script") async throws -> String {
         let started = Date()
+        let script = checkedFetch + script
         do {
             let value = try await webView.callAsyncJavaScript(
                 script,
@@ -331,6 +418,13 @@ final class WebSession: NSObject, ObservableObject {
         let goodreadsRecords = records.filter { $0.displayName.contains("goodreads.com") }
         guard !goodreadsRecords.isEmpty else { return }
         await store.removeData(ofTypes: [WKWebsiteDataTypeCookies], for: goodreadsRecords)
+    }
+}
+
+extension WebSession: WKScriptMessageHandlerWithReply {
+    func userContentController(_ controller: WKUserContentController,
+                               didReceive message: WKScriptMessage) async -> (Any?, String?) {
+        (await passRobotCheck(), nil)
     }
 }
 

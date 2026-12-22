@@ -32,7 +32,13 @@ struct GoodreadsGUIApp: App {
     var body: some Scene {
         WindowGroup("OpenShelf", id: "main") {
             ContentView()
-                .onAppear { WindowManager.shared.openMain = { openWindow(id: "main") } }
+                .onAppear {
+                    WindowManager.shared.openMain = {
+                        // The window there is, not another one.
+                        let open = NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true && ($0.isVisible || $0.isMiniaturized) }
+                        if let open { open.makeKeyAndOrderFront(nil) } else { openWindow(id: "main") }
+                    }
+                }
                 // goodreads-gui:// links go to the open window rather than a new one.
                 .handlesExternalEvents(preferring: ["*"], allowing: ["*"])
                 .onOpenURL { url in

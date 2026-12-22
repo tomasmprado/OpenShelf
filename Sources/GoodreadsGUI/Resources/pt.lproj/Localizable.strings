@@ -1010,7 +1010,7 @@
 "Also Reading" = "Também a ler";
 "Each towards their own goal. The mark is an even pace today." = "Cada um rumo à sua meta. A marca é um ritmo constante hoje.";
 
-/* 3.7: quotes with pages, words, books at home, centuries, selecting several */
+/* 3.6: quotes with pages, words, books at home, centuries, selecting several */
 "p. %@" = "p. %@";
 "Page and Themes…" = "Página e temas…";
 "Themes, separated by commas" = "Temas, separados por vírgulas";
@@ -1077,3 +1077,4 @@
 "Removed from %@: %@" = "Removidos de %1$@: %2$@";
 "%lld of %lld done." = "Feitos %1$lld de %2$lld.";
 "Change" = "Mudar";
+"Goodreads is checking that you’re not a robot. Try again in a few minutes; if it goes on, turn on the Browser button in Settings → Troubleshooting and finish the check there." = "O Goodreads está a confirmar que não és um robô. Tenta outra vez daqui a uns minutos; se continuar, liga o botão Browser em Definições → Resolução de problemas e completa lá a verificação.";
