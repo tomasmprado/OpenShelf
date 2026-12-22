@@ -455,7 +455,7 @@
 "When you’ve joined this year’s Reading Challenge on Goodreads, Stats uses its goal. Otherwise you set the goal in Stats." = "Se aderiste ao Reading Challenge deste ano no Goodreads, as Estatísticas usam essa meta. Caso contrário, defines a meta nas Estatísticas.";
 "Why? (optional)" = "Porquê? (opcional)";
 "Your goal comes from your Reading Challenge. Change it there." = "A meta vem do teu Reading Challenge. Muda-a lá.";
-"Your notes and quotes, your progress history and the books you stopped reading exist only on this Mac. Save them to a file you keep elsewhere, like iCloud Drive." = "As tuas notas e citações, o histórico de progresso e os livros abandonados só existem neste Mac. Guarda-os num ficheiro noutro sítio, como o iCloud Drive.";
+"Your notes and quotes, your progress history and the books you stopped reading or lent exist only on this Mac. Save them, with a copy of your Goodreads reviews, to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight." = "As tuas notas e citações, o teu histórico de progresso e os livros que abandonaste ou emprestaste só existem neste Mac. Guarda-os, com uma cópia das tuas críticas do Goodreads, num ficheiro noutro sítio, como o iCloud Drive. As cópias automáticas guardam as últimas oito.";
 "macOS didn’t let the app read Apple Books. Choose its folder to allow it once, or turn on Full Disk Access for OpenShelf in System Settings." = "O macOS não deixou a app ler o Apple Books. Escolhe a pasta para autorizar uma vez, ou ativa o Acesso total ao disco para a OpenShelf nas Definições do Sistema.";
 "stopped at %lld%%" = "parou nos %lld%%";
 "“%@” is back on Currently Reading." = "“%@” voltou para A Ler.";
@@ -537,7 +537,6 @@
 "Unknown book" = "Livro desconhecido";
 "Waiting the longest" = "À espera há mais tempo";
 "Where to Get It" = "Onde arranjar";
-"Your notes and quotes, your progress history and the books you stopped reading exist only on this Mac. Save them to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight." = "As tuas notas e citações, o histórico de progresso e os livros abandonados só existem neste Mac. Guarda-os num ficheiro noutro sítio, como o iCloud Drive. As cópias automáticas guardam as últimas oito.";
 "The title on Goodreads" = "O título no Goodreads";
 
 /* 2.8 */
@@ -949,5 +948,70 @@
 "Sync Now" = "Sincronizar agora";
 "With" = "Com";
 "iCloud" = "iCloud";
-"Your notes and quotes, letters, progress history, reading time, the books you stopped reading, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads." = "As tuas notas e citações, cartas, histórico de progresso, tempo de leitura, livros que deixaste a meio, os swipes do Descobrir e o que ele aprendeu, e o teu cartão de bingo passam para os teus outros Macs com o mesmo iCloud, através de uma pasta OpenShelf no iCloud Drive. Liga isto em cada Mac. As estantes e as classificações já vêm do Goodreads.";
+"Your notes and quotes, letters, progress history, reading time, the books you stopped reading or lent, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads." = "As tuas notas e citações, cartas, histórico de progresso, tempo de leitura, livros que deixaste a meio ou emprestaste, os swipes do Descobrir e o que ele aprendeu, e o teu cartão de bingo passam para os teus outros Macs com o mesmo iCloud, através de uma pasta OpenShelf no iCloud Drive. Liga isto em cada Mac. As estantes e as classificações já vêm do Goodreads.";
 "Turn on iCloud Drive in System Settings → Apple Account → iCloud to keep your notes, letters and progress in step with your other Macs." = "Liga o iCloud Drive em Definições do Sistema → Conta Apple → iCloud para manter as tuas notas, cartas e progresso iguais nos teus outros Macs.";
+
+/* Settings → Assistants */
+"Assistants" = "Assistentes";
+"MCP Server" = "Servidor MCP";
+"Let AI assistants use OpenShelf" = "Deixar assistentes de IA usar a OpenShelf";
+"Status" = "Estado";
+"Running" = "Ligado";
+"Starting…" = "A ligar…";
+"Claude, Hermes, Cursor and other apps that speak the Model Context Protocol can list your shelves, search, update progress, rate and mark books as read. Only apps on this Mac with the token below can connect, and only while OpenShelf is open." = "O Claude, o Hermes, o Cursor e outras apps que usam o Model Context Protocol podem ver as tuas prateleiras, procurar, atualizar o progresso, classificar e marcar livros como lidos. Só apps neste Mac com o token abaixo se podem ligar, e só com a OpenShelf aberta.";
+"Connect an assistant" = "Ligar um assistente";
+"Address" = "Endereço";
+"Token" = "Token";
+"Hide" = "Esconder";
+"Copy Configuration" = "Copiar configuração";
+"Copy Token" = "Copiar token";
+"New Token" = "Novo token";
+"Paste the configuration into your assistant’s MCP settings. A new token disconnects every assistant using the old one." = "Cola a configuração nas definições de MCP do teu assistente. Um token novo desliga todos os assistentes que usem o antigo.";
+
+/* 3.6: quotes from photos, prices, notes for assistants, Markdown, loans, BiblioLED, reviews, rereads */
+"Photograph a Quote" = "Fotografar uma citação";
+"Photograph a Quote…" = "Fotografar uma citação…";
+"Photograph a page and keep a quote from it" = "Fotografar uma página e guardar uma citação";
+"Hold the page flat and well lit, filling the picture. You can also drop a photo here." = "Mantém a página direita e com boa luz, a encher a imagem. Também podes largar aqui uma fotografia.";
+"Choose a Photo…" = "Escolher fotografia…";
+"Take Photo" = "Tirar fotografia";
+"New Photo" = "Nova fotografia";
+"Turn" = "Rodar";
+"Reading the page… The first time can take a minute." = "A ler a página… Da primeira vez pode demorar um minuto.";
+"No text found. If the page is sideways, turn it; otherwise try a closer, sharper photo." = "Não foi encontrado texto. Se a página estiver de lado, roda-a; se não, tenta uma fotografia mais próxima e nítida.";
+"Drag over the lines you want, then fix anything that was read wrong." = "Arrasta sobre as linhas que queres e corrige o que tiver sido mal lido.";
+"Add Quote" = "Adicionar citação";
+"%lld added" = "%lld adicionadas";
+"Price" = "Preço";
+"Under %@" = "Menos de %@";
+"%@ at %@" = "%1$@ na %2$@";
+"Open at %@" = "Abrir na %@";
+"Check Prices Now" = "Ver preços agora";
+"Checking prices…" = "A ver preços…";
+"No prices yet. Choose Filter → Check Prices Now." = "Ainda não há preços. Escolhe Filtrar → Ver preços agora.";
+"Let them read my notes, quotes and reviews" = "Deixar ler as minhas notas, citações e críticas";
+"An assistant that runs in the cloud sends what it reads there. Reconnect the assistant after changing this." = "Um assistente que funciona na nuvem envia para lá o que lê. Volta a ligar o assistente depois de mudares isto.";
+"Export" = "Exportar";
+"Export to Markdown…" = "Exportar para Markdown…";
+"Save your notes, quotes and reviews as Markdown files, one per book (Obsidian)" = "Guardar as tuas notas, citações e críticas em ficheiros Markdown, um por livro (Obsidian)";
+"Choose a folder for your notes, such as one in your Obsidian vault." = "Escolhe uma pasta para as tuas notas, por exemplo uma do teu cofre do Obsidian.";
+"No notes, quotes or reviews to export yet." = "Ainda não há notas, citações ou críticas para exportar.";
+"what you write below this line stays when you export again" = "o que escreveres abaixo desta linha fica quando voltares a exportar";
+"My Review" = "A minha crítica";
+"Lend" = "Emprestar";
+"Lend…" = "Emprestar…";
+"Lend a Book" = "Emprestar um livro";
+"Who’s borrowing it?" = "A quem?";
+"Lent on" = "Desde";
+"Remind me on" = "Lembrar-me a";
+"Lent Books" = "Livros emprestados";
+"Lent to %@ since %@" = "Emprestado a %1$@ desde %2$@";
+"lent to %@" = "emprestado a %@";
+"It’s Back" = "Já voltou";
+"Back from %@" = "%@ já devolveu";
+"%@ still has your book" = "%@ ainda tem o teu livro";
+"“%@”, lent on %@." = "“%1$@”, emprestado a %2$@.";
+"My library’s region" = "Região da minha biblioteca";
+"Not set" = "Por definir";
+"Free ebooks and audiobooks from Portugal’s public libraries. With your region set, Where to Get It searches its catalogue for the book." = "Ebooks e audiolivros grátis das bibliotecas públicas portuguesas. Com a tua região definida, “Onde arranjar” procura o livro no catálogo dela.";
+"Read More Than Once" = "Lidos mais do que uma vez";

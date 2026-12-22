@@ -81,6 +81,8 @@ struct ReadingStats: Equatable {
     var pagesThisYear = 0
     /// Most common genres across the books read (each book's top three).
     var topGenres: [GenreCount] = []
+    /// Books read more than once, most reads first.
+    var reread: [ShelfEntry] = []
     /// How many of the books read have a known page count / genre list.
     var booksWithExtras = 0
 
@@ -96,8 +98,8 @@ struct ReadingStats: Equatable {
         var pagesPerYear: [Int: Int] = [:]
         var perMonth = Array(repeating: 0, count: 12)
 
-        for entry in entries {
-            guard let date = Suggestions.parseDate(entry.dateRead ?? "") else { continue }
+        // Each read counts, as in Goodreads' own Reading Challenge.
+        for entry in entries { for date in entry.datesRead {
             let year = calendar.component(.year, from: date)
             perYear[year, default: 0] += 1
             if let pages = extras[entry.bookID]?.pages {
@@ -106,7 +108,7 @@ struct ReadingStats: Equatable {
             if year == thisYear {
                 perMonth[calendar.component(.month, from: date) - 1] += 1
             }
-        }
+        } }
 
         var byYear: [YearCount] = []
         var pagesByYear: [YearCount] = []
@@ -156,6 +158,8 @@ struct ReadingStats: Equatable {
             pagesByYear: pagesByYear,
             pagesThisYear: pagesPerYear[thisYear] ?? 0,
             topGenres: Array(topGenres),
+            reread: entries.filter { $0.readDateTexts.count > 1 }
+                .sorted { ($0.readDateTexts.count, $1.title) > ($1.readDateTexts.count, $0.title) },
             booksWithExtras: withExtras
         )
     }
@@ -202,7 +206,9 @@ struct StatsPane: View {
                             authorsCard(stats)
                         }
                         extrasCard(stats)
+                        RereadsCard(model: model, books: stats.reread)
                         AuthorsMapCard(model: model)
+                        LoansCard(model: model)
                         AbandonedCard(model: model)
                     }
                     .padding(16)

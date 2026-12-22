@@ -26,6 +26,12 @@ enum BookNotes {
         await all()[bookID] ?? BookNote()
     }
 
+    static func add(_ quote: String, to bookID: String) async {
+        var note = await note(for: bookID)
+        note.quotes.append(quote)
+        await save(note, for: bookID)
+    }
+
     static func save(_ note: BookNote, for bookID: String) async {
         await DataCache.shared.modify([String: BookNote].self, namespace, key, default: [:]) { all in
             if note.isEmpty {

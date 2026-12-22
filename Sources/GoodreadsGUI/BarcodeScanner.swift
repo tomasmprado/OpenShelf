@@ -51,6 +51,11 @@ final class BarcodeCamera: NSObject, ObservableObject {
         queue.async { if session.isRunning { session.stopRunning() } }
     }
 
+    /// The next frame as a picture, for `QuoteCaptureSheet`.
+    func capture(_ done: @escaping @MainActor (CGImage) -> Void) {
+        reader.nextFrame { image in Task { @MainActor in done(image) } }
+    }
+
     private func refreshDevices() {
         var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera]
         if #available(macOS 14, *) {
@@ -122,8 +127,20 @@ private final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBufferD
     let queue = DispatchQueue(label: "barcode-frames")
     var onResult: ((String?, CGRect?) -> Void)?
     private var last = Date.distantPast
+    private var onFrame: (@Sendable (CGImage) -> Void)?     // only touched on `queue`
+
+    func nextFrame(_ done: @escaping @Sendable (CGImage) -> Void) {
+        queue.async { self.onFrame = done }
+    }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        if let onFrame, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) {
+            let picture = CIImage(cvPixelBuffer: pixels)
+            if let image = CIContext().createCGImage(picture, from: picture.extent) {
+                self.onFrame = nil
+                onFrame(image)
+            }
+        }
         guard Date().timeIntervalSince(last) > 0.12, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         last = Date()
         let request = VNDetectBarcodesRequest()
@@ -138,7 +155,7 @@ private final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBufferD
 }
 
 /// The camera picture, filling its frame, not mirrored (so the barcode reads the right way).
-private struct CameraPreview: NSViewRepresentable {
+struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
 
     func makeNSView(context: Context) -> PreviewView {

@@ -32,7 +32,7 @@ struct ShelfFilters: Equatable {
 
     /// Ready-made views, most useful on Want to Read.
     enum SmartList: String, CaseIterable, Identifiable {
-        case none, short, highlyRated, waitingLongest, favouriteAuthors
+        case none, short, highlyRated, waitingLongest, favouriteAuthors, cheap
         var id: String { rawValue }
 
         var title: String {
@@ -42,6 +42,7 @@ struct ShelfFilters: Equatable {
             case .highlyRated:      return String(localized: "Highest rated on Goodreads")
             case .waitingLongest:   return String(localized: "Waiting the longest")
             case .favouriteAuthors: return String(localized: "By authors you love")
+            case .cheap:            return String(localized: "Under \(PriceWatch.cheapLimit)")
             }
         }
 
@@ -61,6 +62,7 @@ struct ShelfFilters: Equatable {
 
     func matches(_ entry: ShelfEntry, extras: [String: BookExtras],
                  favouriteAuthors: Set<String> = [],
+                 prices: [String: PriceWatch.Offer] = [:],
                  calendar: Calendar = .current) -> Bool {
         switch smart {
         case .none, .waitingLongest:
@@ -71,11 +73,12 @@ struct ShelfFilters: Equatable {
             guard let average = extras[entry.bookID]?.rating, average >= SmartList.highRating else { return false }
         case .favouriteAuthors:
             guard favouriteAuthors.contains(Self.authorKey(entry.author)) else { return false }
+        case .cheap:
+            guard let price = prices[entry.bookID]?.price, price.amount < PriceWatch.cheapAmount else { return false }
         }
         guard rating.matches(entry.rating) else { return false }
         if let year {
-            guard let date = Suggestions.parseDate(entry.dateRead ?? ""),
-                  calendar.component(.year, from: date) == year else { return false }
+            guard entry.dateRead(in: year, calendar: calendar) != nil else { return false }
         }
         if let genre {
             guard extras[entry.bookID]?.genres.contains(genre) == true else { return false }
@@ -84,7 +87,8 @@ struct ShelfFilters: Equatable {
     }
 
     /// The smart list's own order, when it has one.
-    func ordered(_ entries: [ShelfEntry], extras: [String: BookExtras]) -> [ShelfEntry]? {
+    func ordered(_ entries: [ShelfEntry], extras: [String: BookExtras],
+                 prices: [String: PriceWatch.Offer] = [:]) -> [ShelfEntry]? {
         switch smart {
         case .highlyRated:
             return entries.sorted { (extras[$0.bookID]?.rating ?? 0) > (extras[$1.bookID]?.rating ?? 0) }
@@ -95,6 +99,8 @@ struct ShelfFilters: Equatable {
             }
         case .short:
             return entries.sorted { (extras[$0.bookID]?.pages ?? .max) < (extras[$1.bookID]?.pages ?? .max) }
+        case .cheap:
+            return PriceWatch.cheapestFirst(entries, prices)
         case .none, .favouriteAuthors:
             return nil
         }
@@ -123,7 +129,7 @@ struct ShelfFilters: Equatable {
 
     /// Years something on this shelf was read, newest first.
     static func years(in entries: [ShelfEntry], calendar: Calendar = .current) -> [Int] {
-        let years = entries.compactMap { Suggestions.parseDate($0.dateRead ?? "") }
+        let years = entries.flatMap(\.datesRead)
             .map { calendar.component(.year, from: $0) }
         return Array(Set(years)).sorted(by: >)
     }

@@ -138,6 +138,6 @@ extension ShelfEntry {
     func withTitle(_ title: String) -> ShelfEntry {
         ShelfEntry(id: id, bookID: bookID, reviewID: reviewID, title: title, author: author,
                    coverURLString: coverURLString, rating: rating, dateRead: dateRead, dateAdded: dateAdded,
-                   isbn: isbn, isbn13: isbn13, progress: progress)
+                   isbn: isbn, isbn13: isbn13, progress: progress, readDates: readDates)
     }
 }

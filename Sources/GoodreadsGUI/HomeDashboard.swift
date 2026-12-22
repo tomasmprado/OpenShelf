@@ -37,8 +37,7 @@ struct WeekSummary: Equatable {
 
         let month = calendar.dateComponents([.year, .month], from: now)
         summary.finishedThisMonth = read.filter { entry in
-            guard let date = Suggestions.parseDate(entry.dateRead ?? "") else { return false }
-            return calendar.dateComponents([.year, .month], from: date) == month
+            entry.datesRead.contains { calendar.dateComponents([.year, .month], from: $0) == month }
         }.count
         return summary
     }

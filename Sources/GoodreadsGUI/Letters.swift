@@ -104,10 +104,9 @@ struct OnThisDay: Identifiable, Equatable {
     static func find(in entries: [ShelfEntry], today: Date = Date(), calendar: Calendar = .current) -> [OnThisDay] {
         let thisYear = calendar.component(.year, from: today)
         // Only dates with a day: "Mar 2019" says too little.
-        let dated: [(ShelfEntry, Date)] = entries.compactMap { entry in
-            guard let text = entry.dateRead, text.contains(",") || text.count == 10,
-                  let date = Suggestions.parseDate(text) else { return nil }
-            return (entry, date)
+        let dated: [(ShelfEntry, Date)] = entries.flatMap { entry in
+            entry.readDateTexts.filter { $0.contains(",") || $0.count == 10 }
+                .compactMap(Suggestions.parseDate).map { (entry, $0) }
         }
         var result: [OnThisDay] = []
         for year in (thisYear - 30..<thisYear).reversed() {

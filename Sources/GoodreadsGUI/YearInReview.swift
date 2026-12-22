@@ -20,9 +20,7 @@ struct YearSummary: Equatable {
 
     static func compute(read: [ShelfEntry], extras: [String: BookExtras], year: Int,
                         calendar: Calendar = .current) -> YearSummary {
-        let entries = read.filter { entry in
-            Suggestions.parseDate(entry.dateRead ?? "").map { calendar.component(.year, from: $0) } == year
-        }
+        let entries = read.filter { $0.dateRead(in: year, calendar: calendar) != nil }
 
         var pages = 0
         var longest: (ShelfEntry, Int)?
@@ -38,7 +36,7 @@ struct YearSummary: Equatable {
                 genres[genre, default: 0] += 1
             }
             if !entry.author.isEmpty { authors[entry.author, default: 0] += 1 }
-            if let date = Suggestions.parseDate(entry.dateRead ?? "") {
+            if let date = entry.dateRead(in: year, calendar: calendar) {
                 months[calendar.component(.month, from: date) - 1] += 1
             }
         }

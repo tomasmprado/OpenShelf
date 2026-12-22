@@ -96,9 +96,13 @@ logic — date parsing, CSV escaping, shelf sorting, the author-matching
 heuristic, stats — plus the parsers for what Goodreads sends back: a cut-down
 book page with the same structure as a real one, and the JSON the shelf and
 friends scripts return. When Goodreads changes a page, those are the tests to
-update first. The in-page scripts themselves (WebKit DOM scraping) have no
+update first. `ShelfPageScriptTests` also runs the shelf page's own script, in a
+web view, on a cut-down copy of that page. The other in-page scripts have no
 practical way to run headless against Goodreads' real markup; that's still
 what **Browser** and **Log** are for.
+
+One test writes to the app's data folder, so it's skipped unless you give it a
+throwaway home: `CFFIXED_USER_HOME=/tmp/home swift test`.
 
 The package builds in the Swift 6 language mode, so data races are compile
 errors.
@@ -468,6 +472,11 @@ Sources/GoodreadsGUI/
   FriendsBooks.swift      which friends have read which books
   GoodreadsChallenge.swift your Reading Challenge goal
   Highlights.swift        importing Apple Books and Kindle highlights
+  PageCapture.swift       a quote from a photo of a page (Vision)
+  MarkdownExport.swift    notes, quotes and reviews as Markdown files
+  MyReviews.swift         the copy of your Goodreads reviews
+  Rereads.swift           every date a book was read, and earlier ones kept here
+  Loans.swift             books you lent, with reminders
   Intents.swift           Shortcuts and Siri actions
   WidgetBridge.swift      keeps the widgets' snapshot up to date
   WidgetData.swift        the snapshot format, shared with the widget

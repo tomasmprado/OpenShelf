@@ -108,6 +108,10 @@ struct ContentView: View {
                 AuthorPageSheet(model: model)
             case .scanBarcode:
                 BarcodeScanSheet(model: model)
+            case .lend(let book):
+                LendSheet(book: book, bookID: book.goodreadsID ?? book.id)
+            case .captureQuote:
+                QuoteCaptureSheet(model: model)
             }
         }
     }
@@ -1137,6 +1141,7 @@ private struct ShelfPane: View {
     @State private var quickRating = false
 
     private var isReadingNow: Bool { model.currentShelf?.name == Shelf.currentlyReading.name }
+    private var isWantToRead: Bool { model.currentShelf?.name == Shelf.wantToRead.name }
 
     /// The bookcase isn't offered for what you're reading now.
     private var shownLayout: String { layout == "spines" && isReadingNow ? "list" : layout }
@@ -1283,7 +1288,7 @@ private struct ShelfPane: View {
             Menu {
                 Picker("Sort", selection: $model.sortOrder) {
                     ForEach(ShelfSortOrder.allCases.filter {
-                        $0 != .myOrder || model.currentShelf?.name == Shelf.wantToRead.name
+                        !$0.isForWantToRead || model.currentShelf?.name == Shelf.wantToRead.name
                     }) { order in
                         Text(order.title).tag(order)
                     }
@@ -1327,7 +1332,13 @@ private struct ShelfPane: View {
     private var filterMenu: some View {
         Menu {
             Picker("Show", selection: $model.filters.smart) {
-                ForEach(ShelfFilters.SmartList.allCases) { Text($0.title).tag($0) }
+                ForEach(ShelfFilters.SmartList.allCases.filter { $0 != .cheap || isWantToRead }) { Text($0.title).tag($0) }
+            }
+            if isWantToRead {
+                Button(model.isCheckingPrices ? String(localized: "Checking prices…") : String(localized: "Check Prices Now")) {
+                    Task { await PriceWatch.check(asked: true) }
+                }
+                .disabled(model.isCheckingPrices)
             }
             if model.filters.smart.needsBookPages, !model.shelfEntriesMissingPages.isEmpty {
                 Button(model.isFillingExtras
@@ -1377,6 +1388,10 @@ private struct ShelfPane: View {
                 ? String(localized: "Reading book pages… \(model.extrasDone) of \(model.extrasTotal)")
                 : String(localized: "This list needs page counts and ratings. Choose Filter → Get page counts and ratings.")
         }
+        if model.filters.smart == .cheap, model.offers.isEmpty {
+            return model.isCheckingPrices ? String(localized: "Checking prices…")
+                : String(localized: "No prices yet. Choose Filter → Check Prices Now.")
+        }
         if model.filters.isActive { return String(localized: "No books match these filters.") }
         if !model.filter.isEmpty { return String(localized: "Nothing matches “\(model.filter)”.") }
         return String(localized: "Nothing here yet.")
@@ -1385,7 +1400,14 @@ private struct ShelfPane: View {
     private func detailLine(_ entry: ShelfEntry) -> String? {
         var bits: [String] = []
         if let progress = entry.progress { bits.append("\(progress)%") }
-        if let date = entry.dateRead, !date.isEmpty { bits.append(String(localized: "read \(date)")) }
+        if let date = entry.readDateTexts.first {
+            let times = entry.readDateTexts.count
+            bits.append(String(localized: "read \(date)") + (times > 1 ? " (\(times)×)" : ""))
+        }
+        if isWantToRead, let offer = model.offers[entry.bookID] {
+            bits.append(String(localized: "\(offer.price.formatted) at \(offer.store)"))
+        }
+        if let loan = model.loans[entry.bookID] { bits.append(String(localized: "lent to \(loan.person)")) }
         return bits.isEmpty ? nil : bits.joined(separator: " · ")
     }
 
@@ -1437,6 +1459,14 @@ private struct ShelfPane: View {
             Button("Open in Apple Books") {
                 BookFiles.openInAppleBooks(file, bookID: entry.bookID, title: entry.title, author: entry.author)
             }
+        }
+        if let loan = model.loans[entry.bookID] {
+            Button("Back from \(loan.person)") { Task { await model.setLoan(nil, for: entry.bookID) } }
+        } else {
+            Button("Lend…") { model.activeSheet = .lend(entry.asBook) }
+        }
+        if isWantToRead, let offer = model.offers[entry.bookID] {
+            Button("Open at \(offer.store)") { NSWorkspace.shared.open(offer.price.url) }
         }
         Button("Open on Goodreads") { model.openOnGoodreads(bookID: entry.bookID) }
         if let url = LibraryModel.goodreadsURL(bookID: entry.bookID) {

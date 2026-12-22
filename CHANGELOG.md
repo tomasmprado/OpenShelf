@@ -7,6 +7,47 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
+## [Unreleased]
+
+### Added
+
+- **Photograph a quote** (⇧⌘P, in Notes, or next to *Add a quote* in Book
+  Details): point the Mac's camera, or an iPhone through Continuity Camera,
+  at a page — or drop in a photo — drag over the lines you want, fix them if
+  needed and keep them as a quote. The text is read on your Mac, with words
+  cut at the end of a line put back together.
+- **Prices on Want to Read**: the cheapest price found at Apple Books or, in
+  Portugal, Wook, on each book; sort by Price, or show only those under 5 €.
+  Filter → *Check Prices Now* looks them up without turning alerts on.
+- **Lent books**: who has a book and since when, with a reminder to ask for
+  it back. From a book's menu or its details; listed in Stats.
+- **Read more than once**: every date Goodreads has for a book counts in
+  Stats, Year in Books and the year filter, and Stats lists your rereads.
+  Finishing a book again keeps the earlier date even if Goodreads drops it.
+- **A copy of your reviews**, taken from your shelves as they load: shown in
+  Book Details, and included in backups and CSV exports.
+- **Export to Markdown** (File menu, or Notes): one file per book with your
+  notes, quotes and review, for Obsidian and the like. Exporting again
+  updates the files and keeps what you wrote at the end of them.
+- **BiblioLED** in Where to Get It, in Portugal: set your library's region in
+  Settings → Reading Apps to search its free ebooks and audiobooks.
+- **Assistants (MCP)**: `reading_stats`, and — only if you allow it in
+  Settings → Assistants — `search_notes` for your notes, quotes and reviews.
+
+### Fixed
+
+- Books with more than one read date, or one plus "not set", were missing
+  from every per-year number.
+- Apple Books price alerts could be about a study guide with the book's title;
+  the author has to match now.
+- Settings → Assistants is in Portuguese when the app is.
+
+### Changed
+
+- CSV exports have two more columns at the end: My Review and All Dates Read.
+- Lent books and earlier read dates are in backups and iCloud sync. Restoring
+  a backup from before this version leaves them alone.
+
 ## [3.5.0] — 2026-12-20
 
 ### Added

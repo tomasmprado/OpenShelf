@@ -74,6 +74,16 @@ enum WebScripts {
         return onCount || null;
     }
 
+    // Your own review. A long one comes cut short in `freeTextContainer…`
+    // and whole in a hidden `freeTextreview…` next to it.
+    function reviewText(row) {
+        const cell = row.querySelector('td.field.review .value');
+        const full = cell && (cell.querySelector('[id^="freeTextreview"]') || cell.querySelector('[id^="freeTextContainer"]'));
+        if (!full) return '';
+        full.querySelectorAll('br').forEach(br => br.replaceWith('\\n'));
+        return (full.textContent || '').trim();
+    }
+
     function parseRows(doc) {
         const out = [];
 
@@ -112,7 +122,8 @@ enum WebScripts {
                 // that ever isn't true `cellText` just comes back empty, the
                 // same graceful miss every other field here already has.
                 isbn: cellText(row, 'isbn'),
-                isbn13: cellText(row, 'isbn13')
+                isbn13: cellText(row, 'isbn13'),
+                review: reviewText(row)
             });
         }
 

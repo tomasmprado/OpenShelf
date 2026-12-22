@@ -44,6 +44,21 @@ enum QuoteLibrary {
         .sorted { $0.updated > $1.updated }
     }
 
+    /// Everything you've saved, from disk.
+    static func load(shelves: [Shelf]) async -> [QuoteBook] {
+        let notes = await BookNotes.all()
+        let shelfEntries = shelves.flatMap { ShelfCache.read($0)?.entries ?? [] }
+        var titles: [String: (String, String)] = [:]
+        let known = Set(shelfEntries.map(\.bookID))
+        for (bookID, note) in notes where !note.isEmpty && !known.contains(bookID) {
+            if let detail = await DataCache.shared.read(GoodreadsBookPage.Detail.self, "book-page", bookID, ttl: .infinity)?.value,
+               let title = detail.about?.title {
+                titles[bookID] = (title, detail.about?.authorName ?? "")
+            }
+        }
+        return books(notes: notes, shelves: shelfEntries, titles: titles)
+    }
+
     static func filter(_ books: [QuoteBook], _ term: String) -> [QuoteBook] {
         let needle = term.trimmingCharacters(in: .whitespaces)
         guard !needle.isEmpty else { return books }
@@ -101,7 +116,20 @@ struct QuotesPane: View {
         .navigationTitle("Notes")
         .navigationSubtitle(books.isEmpty ? "" : String(localized: "\(books.reduce(0) { $0 + $1.quotes.count }) quotes from \(books.count) books"))
         .searchable(text: $search, placement: .toolbar, prompt: "Search notes and quotes")
-        .task { await load() }
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button { model.activeSheet = .captureQuote } label: {
+                    Label("Photograph a Quote…", systemImage: "text.viewfinder")
+                }
+                .help("Photograph a page and keep a quote from it")
+                Button { Task { await model.exportMarkdown() } } label: {
+                    Label("Export to Markdown…", systemImage: "square.and.arrow.up")
+                }
+                .help("Save your notes, quotes and reviews as Markdown files, one per book (Obsidian)")
+            }
+        }
+        // Again once a quote has been photographed.
+        .task(id: model.activeSheet == .captureQuote) { await load() }
         .sheet(item: Binding(
             get: { sharing.map { QuoteShare(book: $0.0, quote: $0.1) } },
             set: { if $0 == nil { sharing = nil } }
@@ -111,17 +139,7 @@ struct QuotesPane: View {
     }
 
     private func load() async {
-        let notes = await BookNotes.all()
-        let shelfEntries = model.shelves.flatMap { ShelfCache.read($0)?.entries ?? [] }
-        var titles: [String: (String, String)] = [:]
-        let known = Set(shelfEntries.map(\.bookID))
-        for (bookID, note) in notes where !note.isEmpty && !known.contains(bookID) {
-            if let detail = await DataCache.shared.read(GoodreadsBookPage.Detail.self, "book-page", bookID, ttl: .infinity)?.value,
-               let title = detail.about?.title {
-                titles[bookID] = (title, detail.about?.authorName ?? "")
-            }
-        }
-        books = QuoteLibrary.books(notes: notes, shelves: shelfEntries, titles: titles)
+        books = await QuoteLibrary.load(shelves: model.shelves)
         loaded = true
     }
 

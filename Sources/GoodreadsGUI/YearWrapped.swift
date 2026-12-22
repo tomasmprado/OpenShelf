@@ -38,9 +38,7 @@ struct YearWrap: Equatable {
     static func compute(read: [ShelfEntry], extras: [String: BookExtras], year: Int,
                         calendar: Calendar = .current, now: Date = Date()) -> YearWrap {
         let dated = read.compactMap { entry -> (ShelfEntry, Date)? in
-            guard let date = Suggestions.parseDate(entry.dateRead ?? ""),
-                  calendar.component(.year, from: date) == year else { return nil }
-            return (entry, date)
+            entry.dateRead(in: year, calendar: calendar).map { (entry, $0) }
         }.sorted { $0.1 < $1.1 }
         let books = dated.map(\.0)
 

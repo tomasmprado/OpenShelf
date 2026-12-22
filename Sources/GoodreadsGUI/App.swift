@@ -57,6 +57,12 @@ struct GoodreadsGUIApp: App {
                     WindowManager.shared.openMain?()
                     LibraryModel.shared.activeSheet = .importHighlights
                 }
+                Button("Photograph a Quote…") {
+                    WindowManager.shared.openMain?()
+                    LibraryModel.shared.activeSheet = .captureQuote
+                }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Export to Markdown…") { Task { await LibraryModel.shared.exportMarkdown() } }
                 Button("Scan a Barcode…") {
                     WindowManager.shared.openMain?()
                     LibraryModel.shared.activeSheet = .scanBarcode

@@ -25,6 +25,8 @@ struct BookDetailView: View {
     @State private var noteLoaded = false
     @State private var savedNote = BookNote()
     @State private var newQuote = ""
+    @State private var photographing = false
+    @State private var myReview = ""
     @State private var nextInSeries: GoodreadsSeries.Volume?
     @State private var isLoadingReviews = false
     @State private var reviewsError: String?
@@ -66,6 +68,7 @@ struct BookDetailView: View {
                     friendsSection
                     if let id = goodreadsID ?? (resolveError != nil ? book.id : nil) {
                         BookFileSection(bookID: id, title: book.title, author: authorName)
+                        LoanSection(book: book, bookID: id, model: model)
                     }
                     Divider()
                     composeBox
@@ -87,6 +90,7 @@ struct BookDetailView: View {
             note = await BookNotes.note(for: noteKey)
             savedNote = note
             noteLoaded = true
+            myReview = await MyReviews.all()[noteKey] ?? ""
         }
         .task(id: note) {
             // Saved a moment after typing stops.
@@ -382,6 +386,13 @@ struct BookDetailView: View {
                     .onSubmit(addQuote)
                 Button("Add", action: addQuote)
                     .disabled(newQuote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !noteLoaded)
+                Button { photographing = true } label: { Image(systemName: "text.viewfinder") }
+                    .disabled(!noteLoaded)
+                    .help("Photograph a page and keep a quote from it")
+                    .accessibilityLabel(Text("Photograph a Quote…"))
+            }
+            .sheet(isPresented: $photographing) {
+                QuoteCaptureSheet(model: model, bookTitle: book.title) { note.quotes.append($0) }
             }
         }
     }
@@ -397,6 +408,11 @@ struct BookDetailView: View {
 
     private var composeBox: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if !myReview.isEmpty {
+                Text("My Review").appFont(size: 12, weight: .semibold)
+                ExpandableText(text: myReview)
+                    .padding(.bottom, 6)
+            }
             Text("Your rating")
                 .appFont(size: 12, weight: .semibold)
 
@@ -425,6 +441,7 @@ struct BookDetailView: View {
 
         await model.finish(bookID: goodreadsID, title: book.title,
                            rating: rating, dateRead: Date(), note: reviewText)
+        myReview = await MyReviews.all()[goodreadsID] ?? ""
         reviewText = ""
         await loadReviews(bookID: goodreadsID)
     }

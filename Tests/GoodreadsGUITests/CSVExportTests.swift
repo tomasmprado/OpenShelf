@@ -11,7 +11,7 @@ final class CSVExportTests: XCTestCase {
     func testHeaderMatchesExpectedColumns() {
         XCTAssertEqual(
             CSVExport.header,
-            "Book Id,Title,Author,ISBN,ISBN13,My Rating,Date Read,Date Added,Shelf,My Notes,My Quotes"
+            "Book Id,Title,Author,ISBN,ISBN13,My Rating,Date Read,Date Added,Shelf,My Notes,My Quotes,My Review,All Dates Read"
         )
     }
 
@@ -49,7 +49,9 @@ final class CSVExportTests: XCTestCase {
             q + "Jan 1, 2020" + q,
             q + "read" + q,
             q + q,
-            q + q
+            q + q,
+            q + q,
+            q + "Aug 12, 2026" + q
         ].joined(separator: ",")
 
         XCTAssertEqual(line, expected)
@@ -65,7 +67,7 @@ final class CSVExportTests: XCTestCase {
             q + "123" + q, q + "Plain Title" + q, q + "Plain Author" + q,
             empty, empty, empty, empty, empty,
             q + "to-read" + q,
-            empty, empty
+            empty, empty, empty, empty
         ].joined(separator: ",")
 
         XCTAssertEqual(line, expected)
@@ -74,8 +76,8 @@ final class CSVExportTests: XCTestCase {
     func testNotesAndQuotesGoInTheirOwnColumns() {
         let entry = makeEntry(id: "r1", bookID: "123")
         let note = BookNote(text: "Loved the ending", quotes: ["One", "Two"])
-        let line = CSVExport.dataLines(for: [entry], shelf: .read, notes: ["123": note]).first ?? ""
-        XCTAssertTrue(line.hasSuffix(q + "Loved the ending" + q + "," + q + "One | Two" + q))
+        let line = CSVExport.dataLines(for: [entry], shelf: .read, notes: ["123": note], reviews: ["123": "Great"]).first ?? ""
+        XCTAssertTrue(line.hasSuffix(q + "Loved the ending" + q + "," + q + "One | Two" + q + "," + q + "Great" + q + "," + q + q))
     }
 
     func testCombinedExportHasOneHeaderAndNoBlankRowsForEmptyShelves() {
