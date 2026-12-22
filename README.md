@@ -7,8 +7,9 @@ Goodreads / Native GoodReads.)
 [Guide](https://tomasmprado.github.io/OpenShelf/docs.html) ·
 [What's new](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
-**Latest:** 3.5 — your notes, letters, progress, streaks and Discover stay in
-step between your Macs through iCloud Drive. 3.4 added AI assistants (MCP). [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
+**Latest:** 3.6 — a new, bookish look; quotes photographed from the page, with
+page and theme; the paper books you have at home; words you meet; prices, lent
+books and rereads. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
 ## Features
 

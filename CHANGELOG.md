@@ -7,7 +7,7 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
-## [Unreleased]
+## [3.6.0] — 2026-12-22
 
 ### Added
 
@@ -33,7 +33,6 @@ added in that diff, meaning `v1.0.0` predates all of it.
   Settings → Reading Apps to search its free ebooks and audiobooks.
 - **Assistants (MCP)**: `reading_stats`, and — only if you allow it in
   Settings → Assistants — `search_notes` for your notes, quotes and reviews.
-
 - **Pages and themes on quotes**: give a quote its page and what it's about,
   filter Notes by theme, and copy it with its reference. A photographed page's
   number is read too. They go into Markdown (as tags) and to assistants.
@@ -76,6 +75,12 @@ added in that diff, meaning `v1.0.0` predates all of it.
 
 ### Fixed
 
+- Shelves stopped loading ("Goodreads may have changed its page") when
+  Goodreads checked that you're not a robot: the app left the check before it
+  finished. It now waits for it, and asks again. A change sent during a check
+  was also taken as done when it wasn't.
+- *Scan a Barcode…* and the other File menu commands opened a second window
+  when one was open already.
 - Reviewing or rating a book from Book Details (or through an assistant's
   `mark_read`) replaced the date you'd read it with today's.
 - A review that couldn't be posted was lost.

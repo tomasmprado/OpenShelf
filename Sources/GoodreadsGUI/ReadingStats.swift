@@ -11,7 +11,7 @@ struct BookExtras: Codable, Sendable, Equatable {
     var rating: Double? = nil
     /// How many people rated it on Goodreads — for Year in Books' most and least shelved.
     var ratingsCount: Int? = nil
-    /// The year the work first came out, negative before Christ. Absent before 3.7.
+    /// The year the work first came out, negative before Christ. Absent before 3.6.
     var year: Int? = nil
 
     private static let namespace = "book-extras"
