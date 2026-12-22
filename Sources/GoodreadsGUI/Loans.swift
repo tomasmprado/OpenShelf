@@ -160,24 +160,16 @@ struct LoansCard: View {
     var body: some View {
         let loans = Loans.sorted(model.loans)
         if !loans.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Lent Books").appFont(size: 13, weight: .semibold)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Lent Books").heading()
                 ForEach(loans) { loan in
                     HStack(spacing: 10) {
-                        CachedAsyncImage(url: loan.asBook.coverURL) { phase in
-                            if case .success(let image) = phase {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            } else {
-                                RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15))
-                            }
-                        }
-                        .frame(width: 28, height: 42)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(loan.title).appFont(size: 12, weight: .medium).lineLimit(1)
+                        BookCover(url: loan.asBook.coverURL, title: loan.title, author: loan.author, width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(loan.title).appFont(size: 13, weight: .medium, design: .serif).lineLimit(1)
                             Text("Lent to \(loan.person) since \(loan.since.formatted(date: .abbreviated, time: .omitted))")
                                 .appFont(size: 10)
-                                .foregroundStyle(loan.isDue ? Color.orange : Color.secondary)
+                                .foregroundStyle(loan.isDue ? Color.rubric : Color.secondary)
                         }
                         .contentShape(Rectangle())
                         .onTapGesture { model.showBookDetail(loan.asBook) }
@@ -187,9 +179,7 @@ struct LoansCard: View {
                     }
                 }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(cornerRadius: 14)
+            .pagePart()
         }
     }
 }

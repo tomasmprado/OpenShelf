@@ -34,6 +34,25 @@ added in that diff, meaning `v1.0.0` predates all of it.
 - **Assistants (MCP)**: `reading_stats`, and — only if you allow it in
   Settings → Assistants — `search_notes` for your notes, quotes and reviews.
 
+### Changed
+
+- **A new look, closer to a book than to a dashboard.** Titles, headings,
+  figures and quotes are set in New York, the Mac's own serif; content sits on
+  the page, separated by space and thin lines, and glass is left to the
+  controls. One colour marks what matters: the red of the first spine in the
+  icon, or the accent colour chosen in System Settings.
+- **The year's shelf**, in Home and Stats: a spine for each book you've read
+  this year, in its cover's colour and as thick as it is long, an outline for
+  each one still to go, and a mark where an even pace would be today.
+- Home opens with the date and the book you're in the middle of.
+- Books without a cover get a cloth one with their title and author.
+- Your Year in Books and the pictures you share look like bound covers.
+- Dates, and most decimals, follow your Mac's language.
+- The three-dot menu on each row stays faint until the pointer is on it.
+- CSV exports have two more columns at the end: My Review and All Dates Read.
+- Lent books and earlier read dates are in backups and iCloud sync. Restoring
+  a backup from before this version leaves them alone.
+
 ### Fixed
 
 - Books with more than one read date, or one plus "not set", were missing
@@ -41,12 +60,6 @@ added in that diff, meaning `v1.0.0` predates all of it.
 - Apple Books price alerts could be about a study guide with the book's title;
   the author has to match now.
 - Settings → Assistants is in Portuguese when the app is.
-
-### Changed
-
-- CSV exports have two more columns at the end: My Review and All Dates Read.
-- Lent books and earlier read dates are in backups and iCloud sync. Restoring
-  a backup from before this version leaves them alone.
 
 ## [3.5.0] — 2026-12-20
 

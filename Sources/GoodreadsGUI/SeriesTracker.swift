@@ -160,23 +160,15 @@ struct SeriesRow: View {
         HStack(spacing: 12) {
             if let next = series.next {
                 Button { model.showBookDetail(next) } label: {
-                    CachedAsyncImage(url: next.coverURL) { phase in
-                        if case .success(let image) = phase {
-                            image.resizable().aspectRatio(contentMode: .fill)
-                        } else {
-                            RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15))
-                        }
-                    }
-                    .frame(width: 34, height: 51)
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                    BookCover(url: next.coverURL, title: next.title, author: next.author, width: 36)
                 }
                 .buttonStyle(.plain)
             } else {
-                Image(systemName: "checkmark.seal.fill").appFont(size: 22).foregroundStyle(.green)
-                    .frame(width: 34, height: 51)
+                Image(systemName: "checkmark").appFont(size: 16).foregroundStyle(.secondary)
+                    .frame(width: 36, height: 54)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(series.title).appFont(size: 13, weight: .medium).lineLimit(1)
+                Text(series.title).appFont(size: 14, weight: .medium, design: .serif).lineLimit(1)
                 Text("Read \(series.read.count) of \(series.volumes.count)")
                     .appFont(size: 11).foregroundStyle(.secondary)
                 if let next = series.next {
@@ -193,10 +185,11 @@ struct SeriesRow: View {
             HStack(spacing: 2) {
                 ForEach(series.volumes.prefix(12)) { volume in
                     let position = volume.seriesNumber ?? 0
-                    Circle()
-                        .fill(series.read.contains(position) ? Color.green
-                              : series.reading.contains(position) ? Color.orange : Color.secondary.opacity(0.25))
-                        .frame(width: 7, height: 7)
+                    // A row of spines: read, being read, to go.
+                    Rectangle()
+                        .fill(series.read.contains(position) ? Color.primary.opacity(0.7)
+                              : series.reading.contains(position) ? Color.rubric : Color.primary.opacity(0.15))
+                        .frame(width: 5, height: 18)
                         .help("\(Int(position)) · \(volume.title)")
                 }
             }

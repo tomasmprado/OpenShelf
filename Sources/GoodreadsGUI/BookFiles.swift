@@ -208,7 +208,7 @@ struct BookFileSection: View {
             }
         }
         .padding(8)
-        .background(RoundedRectangle(cornerRadius: 8).strokeBorder(isTargeted ? Color.accentColor : .clear, lineWidth: 2))
+        .background(RoundedRectangle(cornerRadius: 8).strokeBorder(isTargeted ? Color.rubric : .clear, lineWidth: 2))
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             guard let provider = providers.first else { return false }
             _ = provider.loadObject(ofClass: URL.self) { url, _ in

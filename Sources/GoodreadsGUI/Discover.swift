@@ -77,17 +77,12 @@ struct DiscoverPane: View {
                 Text("\(deck.count) to go · ← pass · → want to read · ↑ read it · space for details")
                     .appFont(size: 10).foregroundStyle(.tertiary)
             } else {
-                Spacer()
-                VStack(spacing: 10) {
-                    Image(systemName: model.isBuildingRecommendations ? "hourglass" : "rectangle.stack")
-                        .appFont(size: 40).foregroundStyle(.tertiary)
-                    Text(model.isBuildingRecommendations ? String(localized: "Finding books for you…")
-                                                         : (model.recommendationNote ?? String(localized: "You’ve seen them all for now.")))
-                        .foregroundStyle(.secondary)
-                    if !model.isBuildingRecommendations {
-                        Button("Find More") { Task { await model.buildRecommendations(force: true) } }
-                            .glassButton()
-                    }
+                EmptyPane(text: model.isBuildingRecommendations ? String(localized: "Finding books for you…")
+                                : (model.recommendationNote ?? String(localized: "You’ve seen them all for now.")),
+                          isLoading: model.isBuildingRecommendations)
+                if !model.isBuildingRecommendations {
+                    Button("Find More") { Task { await model.buildRecommendations(force: true) } }
+                        .glassButton()
                 }
                 Spacer()
             }
@@ -137,29 +132,18 @@ struct DiscoverPane: View {
             let coverHeight = max(110, geo.size.height * 0.52)
             let blurbLines = max(1, Int((geo.size.height - coverHeight - 150) / 16))
             VStack(spacing: 0) {
-                CachedAsyncImage(url: book.coverURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fit)
-                    } else {
-                        RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.15))
-                            .overlay(Image(systemName: "book.closed").appFont(size: 34).foregroundStyle(.tertiary))
-                            .aspectRatio(2 / 3, contentMode: .fit)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: coverHeight)
-                .frame(height: coverHeight)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .shadow(radius: 6, y: 3)
+                BookCover(url: book.coverURL, title: book.title, author: book.author, width: coverHeight / 1.5,
+                          whole: true, alignment: .bottom)
+                    .frame(maxWidth: .infinity)
                 .padding(.top, 18)
                 .padding(.horizontal, 18)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(book.title).appFont(size: 17, weight: .semibold).lineLimit(2)
+                    Text(book.title).heading(20).lineLimit(2)
                     Text(book.author).appFont(size: 13).foregroundStyle(.secondary).lineLimit(1)
                     HStack(spacing: 8) {
                         if let rating = item.communityRating {
-                            Label(String(format: "%.2f", rating), systemImage: "star.fill")
-                                .foregroundStyle(.orange)
+                            Text(verbatim: "★ " + rating.formatted(.number.precision(.fractionLength(2))))
                         }
                         if let count = item.ratingsCount {
                             Text("\(count.formatted()) ratings").foregroundStyle(.secondary)
@@ -167,14 +151,14 @@ struct DiscoverPane: View {
                         if let pages = book.pageCount { Text("\(pages) pages").foregroundStyle(.secondary) }
                     }
                     .appFont(size: 11)
-                    Label(item.reason, systemImage: "sparkles")
-                        .appFont(size: 11, weight: .medium)
-                        .foregroundStyle(Color.accentColor)
+                    Text(item.reason)
+                        .appFont(size: 12)
+                        .foregroundStyle(Color.rubric)
                         .lineLimit(2)
                     if isExploring(item.id) {
-                        Label("Something different, to see if you like it", systemImage: "dice")
-                            .appFont(size: 10, weight: .medium)
-                            .foregroundStyle(.purple)
+                        Text("Something different, to see if you like it")
+                            .appFont(size: 11)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                     if let text = book.description, !text.isEmpty {
@@ -191,8 +175,8 @@ struct DiscoverPane: View {
             .clipped()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(RoundedRectangle(cornerRadius: 22).fill(Color(nsColor: .windowBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.primary.opacity(0.1)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Color(nsColor: .windowBackgroundColor)))
+        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.primary.opacity(0.1)))
         .overlay(alignment: .top) { if isTop { stamp(for: offset) } }
         .shadow(color: .black.opacity(0.12), radius: 12, y: 6)
         .offset(offset)
@@ -210,22 +194,22 @@ struct DiscoverPane: View {
         .task(id: item.id) { if isTop { await loadDetails(item) } }
     }
 
-    /// "WANT TO READ" / "PASS" / "READ IT" as the card is dragged.
+    /// "Want to Read", "Pass" or "I’ve read it" as the card is dragged.
     @ViewBuilder
     private func stamp(for offset: CGSize) -> some View {
         let label: (text: String, color: Color)? = {
-            if offset.width > 40 { return (String(localized: "WANT TO READ"), .green) }
-            if offset.width < -40 { return (String(localized: "PASS"), .red) }
-            if offset.height < -60 { return (String(localized: "READ IT"), .blue) }
+            if offset.width > 40 { return (String(localized: "Want to Read"), .rubric) }
+            if offset.width < -40 { return (String(localized: "Pass"), .secondary) }
+            if offset.height < -60 { return (String(localized: "I’ve read it"), .primary) }
             return nil
         }()
         if let (text, color) = label {
             Text(text)
-                .font(.system(size: 22, weight: .heavy, design: .rounded))
+                .font(.system(size: 20, weight: .semibold, design: .serif))
                 .foregroundStyle(color)
                 .padding(.horizontal, 12).padding(.vertical, 4)
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(color, lineWidth: 3))
-                .rotationEffect(.degrees(offset.width > 0 ? -12 : 12))
+                .background(RoundedRectangle(cornerRadius: 4).fill(Color(nsColor: .windowBackgroundColor)))
+                .overlay(RoundedRectangle(cornerRadius: 4).stroke(color, lineWidth: 1.5))
                 .padding(.top, 34)
                 .opacity(min(1, Double(max(abs(offset.width), -offset.height)) / 120))
         }
@@ -233,15 +217,15 @@ struct DiscoverPane: View {
 
     private func buttons(_ top: Recommendation) -> some View {
         HStack(spacing: 22) {
-            circle("xmark", .red, help: String(localized: "Pass")) { decide(.pass) }
+            circle("xmark", .secondary, help: String(localized: "Pass")) { decide(.pass) }
                 .keyboardShortcut(.leftArrow, modifiers: [])
-            circle("checkmark", .blue, help: String(localized: "I’ve read it")) { decide(.read) }
+            circle("checkmark", .primary, help: String(localized: "I’ve read it")) { decide(.read) }
                 .keyboardShortcut(.upArrow, modifiers: [])
             circle("info", .secondary, help: String(localized: "Details")) {
                 if let item = deck.first { openDetails(item) }
             }
             .keyboardShortcut(.space, modifiers: [])
-            circle("heart.fill", .green, help: String(localized: "Want to Read")) { decide(.want) }
+            circle("heart.fill", .rubric, help: String(localized: "Want to Read")) { decide(.want) }
                 .keyboardShortcut(.rightArrow, modifiers: [])
         }
         .glassGroup(spacing: 22)
@@ -250,7 +234,7 @@ struct DiscoverPane: View {
     private func circle(_ symbol: String, _ color: Color, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 20, weight: .bold))
+                .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(color)
                 .frame(width: 52, height: 52)
                 .contentShape(Circle())

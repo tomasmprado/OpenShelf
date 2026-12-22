@@ -251,7 +251,7 @@ struct AuthorsMapCard: View {
         let most = max(1, tally.first?.books ?? 1)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Authors’ Countries").appFont(size: 13, weight: .semibold)
+                Text("Authors’ Countries").heading()
                 if !tally.isEmpty {
                     Text("\(tally.count) countries").appFont(size: 11).foregroundStyle(.secondary)
                 }
@@ -267,44 +267,47 @@ struct AuthorsMapCard: View {
                                               : String(localized: "No countries found for your authors yet."))
                     .appFont(size: 12).foregroundStyle(.secondary)
             } else {
-                HStack(alignment: .top, spacing: 16) {
+                HStack(alignment: .top, spacing: 32) {
                     Map(coordinateRegion: $region, interactionModes: [.pan, .zoom], annotationItems: tally) { item in
                         MapAnnotation(coordinate: CLLocationCoordinate2D(latitude: item.country.latitude,
                                                                          longitude: item.country.longitude)) {
                             let size = 10 + 26 * sqrt(Double(item.books) / Double(most))
-                            Circle().fill(Color.orange.opacity(0.75))
+                            Circle().fill(Color.rubric.opacity(0.85))
                                 .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
                                 .frame(width: size, height: size)
                                 .help("\(item.country.displayName): \(item.books)")
                         }
                     }
-                    .frame(height: 220)
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .mutedMap()
+                    .frame(height: 240)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
                     .frame(maxWidth: .infinity)
 
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 5) {
+                        VStack(alignment: .leading, spacing: 10) {
                             ForEach(tally) { item in
-                                HStack {
-                                    Text("\(item.country.flag) \(item.country.displayName)").appFont(size: 12).lineLimit(1)
-                                    Spacer()
-                                    Text("\(item.books)").appFont(size: 12).foregroundStyle(.secondary)
-                                }
+                                CountRow(name: item.country.displayName, count: item.books)
                                 .help(item.authors.joined(separator: ", "))
                             }
                         }
                     }
-                    .frame(width: 190, height: 220)
+                    .frame(width: 220, height: 240)
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 18)
+        .pagePart()
         .task {
             await model.loadAuthorCountries(lookUp: false)
             // Not tied to this card: leaving Stats doesn't stop the lookups.
             Task { await model.loadAuthorCountries(lookUp: true) }
         }
+    }
+}
+
+private extension View {
+    /// A map in greys, so the authors are what stands out.
+    @ViewBuilder
+    func mutedMap() -> some View {
+        if #available(macOS 14, *) { mapStyle(.standard(emphasis: .muted, pointsOfInterest: .excludingAll)) } else { self }
     }
 }

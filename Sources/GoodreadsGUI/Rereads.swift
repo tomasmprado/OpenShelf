@@ -4,6 +4,13 @@ import SwiftUI
 /// book, "not set" for a read without one, and sometimes the same day twice —
 /// so only different days count as different reads.
 enum ReadDates {
+    /// Goodreads' "Dec 12, 2026" the way your Mac writes dates.
+    static func shown(_ text: String) -> String {
+        guard let date = Suggestions.parseDate(text) else { return text }
+        return text.contains(",") || text.contains("-") ? date.formatted(date: .long, time: .omitted)
+            : date.formatted(.dateTime.month(.wide).year())
+    }
+
     static func split(_ cell: String) -> [String] {
         newestFirst(cell.matches(of: /[A-Z][a-z]{2} \d{1,2}, \d{4}|[A-Z][a-z]{2} \d{4}|\d{4}-\d{2}-\d{2}|\d{4}/)
             .map { String($0.output) })
@@ -73,22 +80,14 @@ struct RereadsCard: View {
 
     var body: some View {
         if !books.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Read More Than Once").appFont(size: 13, weight: .semibold)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Read More Than Once").heading()
                 ForEach(books.prefix(12)) { book in
                     Button { model.showBookDetail(book.asBook) } label: {
                         HStack(spacing: 10) {
-                            CachedAsyncImage(url: book.coverURL) { phase in
-                                if case .success(let image) = phase {
-                                    image.resizable().aspectRatio(contentMode: .fill)
-                                } else {
-                                    RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15))
-                                }
-                            }
-                            .frame(width: 28, height: 42)
-                            .clipShape(RoundedRectangle(cornerRadius: 3))
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(book.title).appFont(size: 12, weight: .medium).lineLimit(1)
+                            BookCover(url: book.coverURL, title: book.title, author: book.author, width: 28)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(book.title).appFont(size: 13, weight: .medium, design: .serif).lineLimit(1)
                                 Text(book.datesRead.map { $0.formatted(date: .abbreviated, time: .omitted) }
                                     .joined(separator: " · "))
                                     .appFont(size: 10).foregroundStyle(.secondary).lineLimit(2)
@@ -102,9 +101,7 @@ struct RereadsCard: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassCard(cornerRadius: 14)
+            .pagePart()
         }
     }
 }

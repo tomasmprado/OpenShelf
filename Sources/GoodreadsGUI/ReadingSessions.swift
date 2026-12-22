@@ -132,9 +132,9 @@ struct ReadingTimeCard: View {
         let byDay = ReadingLog.secondsByDay(model.readingLog)
         let days = ReadingLog.readingDays(model.readingLog, progress: model.progressHistory)
 
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Reading Time").appFont(size: 13, weight: .semibold)
-            HStack(spacing: 24) {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Reading Time").heading()
+            HStack(spacing: 40) {
                 figure(seconds > 0 ? ReadingLog.duration(TimeInterval(seconds)) : "—", String(localized: "this year"))
                 figure("\(days.filter { calendar.component(.year, from: $0) == year }.count)", String(localized: "days read"))
             }
@@ -142,15 +142,13 @@ struct ReadingTimeCard: View {
             Text("From Kobo’s reading time, the days a book was open in Apple Books, and your progress updates.")
                 .appFont(size: 11).foregroundStyle(.secondary)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 18)
+        .pagePart()
         .task { if model.readingLog.isEmpty { model.readingLog = await ReadingLog.all() } }
     }
 
     private func figure(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).appFont(size: 18, weight: .semibold)
+            Text(value).appFont(size: 20, weight: .semibold, design: .serif)
             Text(label).appFont(size: 11).foregroundStyle(.secondary)
         }
     }
@@ -178,11 +176,11 @@ struct ReadingTimeCard: View {
 
     private func color(seconds: Int, read: Bool, future: Bool) -> Color {
         if future { return .clear }
-        guard read || seconds > 0 else { return Color.secondary.opacity(0.15) }
+        guard read || seconds > 0 else { return Color.primary.opacity(0.07) }
         switch seconds {
-        case 0..<900:    return Color.green.opacity(0.35)
-        case 900..<2700: return Color.green.opacity(0.6)
-        default:         return Color.green
+        case 0..<900:    return Color.rubric.opacity(0.4)
+        case 900..<2700: return Color.rubric.opacity(0.7)
+        default:         return Color.rubric
         }
     }
 

@@ -147,7 +147,7 @@ struct ReadingGoalIntent: AppIntent {
         let goal = Preferences.shared.yearlyGoal
         let ahead = read - ReadingStats.expectedByToday(goal: goal)
         let pace = read >= goal
-            ? String(localized: "Goal reached 🎉")
+            ? String(localized: "Goal reached")
             : ahead >= 0 ? String(localized: "\(ahead) ahead of schedule") : String(localized: "\(-ahead) behind schedule")
         return .result(value: read, dialog: "\(String(localized: "\(read) of \(goal) books")) · \(pace)")
     }

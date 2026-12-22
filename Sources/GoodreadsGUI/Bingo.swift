@@ -421,16 +421,12 @@ struct BingoPane: View {
                         Text("Built from what you rarely read. Squares fill themselves as you finish books this year; click one for ideas, or to tick it yourself.")
                             .appFont(size: 11).foregroundStyle(.secondary)
                     }
-                    .padding(18)
-                    .frame(maxWidth: 760)
+                    .padding(28)
+                    .frame(maxWidth: 780)
                     .frame(maxWidth: .infinity)
                 }
             } else {
-                VStack(spacing: 10) {
-                    ProgressView()
-                    Text("Shuffling your card…").foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                EmptyPane(text: String(localized: "Shuffling your card…"), isLoading: true)
             }
         }
         .navigationTitle("Bingo")
@@ -446,17 +442,15 @@ struct BingoPane: View {
         let lines = Bingo.lines(done: done)
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Bingo \(String(card.year))").appFont(size: 22, weight: .bold, design: .rounded)
+                Text("Bingo \(String(card.year))").heading(24)
                 Text("\(done.count) of \(card.squares.count) · \(thisYear.count) books read this year")
                     .appFont(size: 12).foregroundStyle(.secondary)
             }
             if !lines.isEmpty {
-                Text(lines.count == 1 ? "BINGO!" : "BINGO ×\(lines.count)!")
-                    .appFont(size: 18, weight: .heavy, design: .rounded)
-                    .foregroundStyle(.orange)
-                    .padding(.horizontal, 10).padding(.vertical, 3)
-                    .overlay(Capsule().stroke(Color.orange, lineWidth: 2))
-                    .rotationEffect(.degrees(-4))
+                Text(verbatim: lines.count == 1 ? "Bingo" : "Bingo ×\(lines.count)")
+                    .heading(18)
+                    .foregroundStyle(Color.rubric)
+                    .padding(.leading, 8)
             }
             Spacer()
             if isLoading { ProgressView().controlSize(.small) }
@@ -468,7 +462,7 @@ struct BingoPane: View {
     private func grid(_ card: BingoCard) -> some View {
         let lines = Set(Bingo.lines(done: done).flatMap { $0 })
         let filled = filledBy
-        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: Bingo.size), spacing: 10) {
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: Bingo.size), spacing: 0) {
             ForEach(Array(card.squares.enumerated()), id: \.offset) { index, square in
                 squareView(square, index: index, book: filled[index], isDone: done.contains(index), inLine: lines.contains(index))
             }
@@ -478,36 +472,31 @@ struct BingoPane: View {
     private func squareView(_ square: BingoSquare, index: Int, book: BingoFacts?, isDone: Bool, inLine: Bool) -> some View {
         Button { selected = index } label: {
             VStack(spacing: 6) {
-                Image(systemName: isDone ? "checkmark.circle.fill" : square.symbol)
-                    .appFont(size: 18)
-                    .foregroundStyle(isDone ? Color.green : Color.accentColor)
+                Image(systemName: isDone ? "checkmark" : square.symbol)
+                    .appFont(size: 16)
+                    .frame(height: 22)
+                    .foregroundStyle(isDone ? Color.rubric : Color.secondary)
                 Text(square.title)
-                    .appFont(size: 11, weight: .semibold)
+                    .appFont(size: 13, weight: .medium, design: .serif)
                     .multilineTextAlignment(.center)
                     .lineLimit(3)
                 if let subtitle = square.subtitle {
-                    Text(subtitle).appFont(size: 9).foregroundStyle(.secondary).lineLimit(1)
+                    Text(subtitle).appFont(size: 11).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if let book {
                     HStack(spacing: 4) {
-                        CachedAsyncImage(url: book.cover) { phase in
-                            if case .success(let image) = phase { image.resizable().aspectRatio(contentMode: .fill) }
-                            else { Color.secondary.opacity(0.2) }
-                        }
-                        .frame(width: 16, height: 24)
-                        .clipShape(RoundedRectangle(cornerRadius: 2))
-                        Text(book.title).appFont(size: 9).lineLimit(1).foregroundStyle(.secondary)
+                        BookCover(url: book.cover, title: book.title, author: book.author, width: 16)
+                        Text(book.title).appFont(size: 11).lineLimit(1).foregroundStyle(.secondary)
                     }
                 } else if isDone {
-                    Text("Ticked").appFont(size: 9).foregroundStyle(.secondary)
+                    Text("Ticked").appFont(size: 11).foregroundStyle(.secondary)
                 }
             }
             .padding(10)
             .frame(maxWidth: .infinity, minHeight: 120)
-            .background(RoundedRectangle(cornerRadius: 14).fill(isDone ? Color.green.opacity(0.14) : Color.secondary.opacity(0.07)))
-            .overlay(RoundedRectangle(cornerRadius: 14).stroke(inLine ? Color.orange : Color.secondary.opacity(0.15),
-                                                               lineWidth: inLine ? 2.5 : 1))
+            .background(isDone ? Color.rubric.opacity(0.08) : Color.clear)
+            .overlay(Rectangle().strokeBorder(inLine ? Color.rubric : Color.primary.opacity(0.14), lineWidth: inLine ? 1.5 : 0.5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -522,14 +511,14 @@ struct BingoPane: View {
         let ideas = wanted.filter { Bingo.matches(square, $0) == true }.prefix(4)
         let marked = card?.marked.contains(index) ?? false
         return VStack(alignment: .leading, spacing: 10) {
-            Label(square.title, systemImage: square.symbol).appFont(size: 13, weight: .semibold)
+            Text(square.title).heading()
             if let share {
                 Text(share == 0 ? String(localized: "You’ve never done this.")
                      : String(localized: "Only \(Int((share * 100).rounded()))% of the books you’ve read so far."))
                     .appFont(size: 11).foregroundStyle(.secondary)
             }
             if let book {
-                Text("Filled by \(book.title)").appFont(size: 12, weight: .medium).foregroundStyle(.green)
+                Text("Filled by \(book.title)").appFont(size: 12, weight: .medium).foregroundStyle(Color.rubric)
             } else if !ideas.isEmpty {
                 Text("From your Want to Read:").appFont(size: 11, weight: .medium)
                 ForEach(Array(ideas), id: \.bookID) { idea in
@@ -539,7 +528,7 @@ struct BingoPane: View {
                             model.showBookDetail(entry.asBook)
                         }
                     } label: {
-                        Text("· \(idea.title) — \(idea.author)").lineLimit(1)
+                        Text(verbatim: "\(idea.title), \(idea.author)").lineLimit(1)
                     }
                     .buttonStyle(.plain)
                     .appFont(size: 11)

@@ -214,8 +214,8 @@ When the Mac is offline the status bar says so: what's on screen is the saved
 copy, and the pane refreshes on its own once the connection is back.
 
 On macOS 26 the app uses Liquid Glass: the sidebar floats, pane buttons sit in
-the glass toolbar, and cards are glass. Older macOS keeps
-the previous look.
+the glass toolbar. What you read sits on the page itself, without glass. Older
+macOS gets ordinary buttons.
 
 Each row's ••• menu:
 
@@ -467,6 +467,7 @@ Sources/GoodreadsGUI/
   NewReleases.swift       new books by authors you read
   YearInReview.swift      the Year in Books card
   Glass.swift             Liquid Glass helpers, with fallbacks
+  Style.swift             the look: serif headings, covers, spines, the year's shelf
   Backup.swift            backing up and restoring notes, progress and stopped books
   Abandoned.swift         books you stopped reading
   FriendsBooks.swift      which friends have read which books

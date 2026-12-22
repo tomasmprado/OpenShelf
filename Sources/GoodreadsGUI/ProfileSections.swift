@@ -22,8 +22,8 @@ struct ProfileSections: View {
             if let challenge = details.challenge {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(challenge.year.map { String(localized: "\(String($0)) Reading Challenge") } ?? String(localized: "Reading Challenge"))
-                        .appFont(size: 12, weight: .semibold)
-                    ProgressView(value: Double(min(challenge.read, challenge.goal)), total: Double(challenge.goal))
+                        .heading(14)
+                    ProgressLine(percent: challenge.goal > 0 ? challenge.read * 100 / challenge.goal : 0)
                     Text(String(localized: "\(challenge.read) of \(challenge.goal) books"))
                         .appFont(size: 11).foregroundStyle(.secondary)
                 }
@@ -31,16 +31,8 @@ struct ProfileSections: View {
 
             if !details.favouriteGenres.isEmpty {
                 section(String(localized: "Favourite Genres")) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(details.favouriteGenres, id: \.self) { genre in
-                                Text(GenreNames.display(genre))
-                                    .appFont(size: 11)
-                                    .padding(.horizontal, 8).padding(.vertical, 3)
-                                    .background(Capsule().fill(Color.secondary.opacity(0.12)))
-                            }
-                        }
-                    }
+                    Text(details.favouriteGenres.map(GenreNames.display).joined(separator: ", "))
+                        .appFont(size: 12).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -64,8 +56,7 @@ struct ProfileSections: View {
                     VStack(alignment: .leading, spacing: 10) {
                         ForEach(details.quotes.prefix(5)) { quote in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(quote.text).appFont(size: 12, italic: true).textSelection(.enabled)
-                                    .fixedSize(horizontal: false, vertical: true)
+                                QuoteText(text: quote.text, size: 14)
                                 if let by = quote.attribution {
                                     Text("— \(by)").appFont(size: 11).foregroundStyle(.secondary)
                                 }
@@ -91,7 +82,7 @@ struct ProfileSections: View {
                     } label: {
                         Label(String(localized: "\(firstName)’s Year in Books"), systemImage: "gift")
                     }
-                    .buttonStyle(.link)
+                    .textLink()
                     .appFont(size: 11)
                 }
             }
@@ -106,7 +97,7 @@ struct ProfileSections: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title).appFont(size: 12, weight: .semibold).foregroundStyle(.secondary)
+            Text(title).heading(14)
             content()
         }
     }
@@ -120,16 +111,7 @@ struct ProfileSections: View {
                                                   coverURL: book.coverURL, rating: nil, goodreadsID: book.bookID))
                     } label: {
                         VStack(alignment: .leading, spacing: 3) {
-                            CachedAsyncImage(url: book.coverURL) { phase in
-                                if case .success(let image) = phase {
-                                    image.resizable().aspectRatio(contentMode: .fill)
-                                } else {
-                                    RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.15))
-                                        .overlay(Image(systemName: "book.closed").foregroundStyle(.tertiary))
-                                }
-                            }
-                            .frame(width: 64, height: 96)
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
+                            BookCover(url: book.coverURL, title: book.title, author: book.author ?? "", width: 64)
                             Text(book.title).appFont(size: 10, weight: .medium).lineLimit(2)
                                 .frame(width: 64, alignment: .leading)
                         }
@@ -153,15 +135,7 @@ struct ProfileSections: View {
                         }
                     } label: {
                         VStack(spacing: 3) {
-                            CachedAsyncImage(url: person.avatarURL) { phase in
-                                if case .success(let image) = phase {
-                                    image.resizable().aspectRatio(contentMode: .fill)
-                                } else {
-                                    Circle().fill(Color.secondary.opacity(0.2))
-                                }
-                            }
-                            .frame(width: 40, height: 40)
-                            .clipShape(Circle())
+                            Avatar(url: person.avatarURL, name: person.name, size: 40)
                             Text(person.name).appFont(size: 10).lineLimit(1).frame(width: 60)
                         }
                     }
@@ -223,7 +197,7 @@ struct ExpandableText: View {
                 Button(expanded ? String(localized: "Show Less") : String(localized: "Show More")) {
                     withAnimation(.easeInOut(duration: 0.15)) { expanded.toggle() }
                 }
-                .buttonStyle(.link)
+                .textLink()
                 .appFont(size: 11)
             }
         }
@@ -241,7 +215,7 @@ struct AuthorSeriesList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Series").appFont(size: 12, weight: .semibold).foregroundStyle(.secondary)
+            Text("Series").heading(14)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(series) { item in
@@ -251,7 +225,7 @@ struct AuthorSeriesList: View {
                             Text(item.title)
                                 .appFont(size: 11)
                                 .padding(.horizontal, 8).padding(.vertical, 3)
-                                .background(Capsule().fill(open == item ? Color.accentColor.opacity(0.25) : Color.secondary.opacity(0.12)))
+                                .background(Capsule().fill(open == item ? Color.rubric.opacity(0.25) : Color.secondary.opacity(0.12)))
                         }
                         .buttonStyle(.plain)
                     }
@@ -303,7 +277,7 @@ struct WikipediaLink: View {
             if let article {
                 Button("Wikipedia") { NSWorkspace.shared.open(article.url) }
                     .appFont(size: 11)
-                    .buttonStyle(.link)
+                    .textLink()
                     .help(article.description.map { "\($0) — \(article.url.host ?? "")" } ?? article.url.absoluteString)
             }
         }

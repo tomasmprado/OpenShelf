@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A shelf drawn as a bookcase: spines with the title and author, thicker
-/// for longer books, on wooden planks. Clicking a spine pulls it out and
+/// for longer books, on shelves. Clicking a spine pulls it out and
 /// shows a little about it underneath, with a + for the full details.
 /// The arrow keys move along the shelf, Return opens the book, Escape puts
 /// it back. Spines take their colour from the cover.
@@ -79,58 +79,18 @@ struct BookshelfView<Actions: View>: View {
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 6)
-            plank
+            ShelfBoard(height: 6)
         }
-    }
-
-    private var plank: some View {
-        RoundedRectangle(cornerRadius: 2)
-            .fill(LinearGradient(colors: [Color(red: 0.55, green: 0.38, blue: 0.24),
-                                          Color(red: 0.38, green: 0.25, blue: 0.15)],
-                                 startPoint: .top, endPoint: .bottom))
-            .frame(height: 10)
-            .shadow(color: .black.opacity(0.25), radius: 3, y: 3)
     }
 
     private func spine(_ item: ShelfItem, width: CGFloat) -> some View {
         let entry = item.entry
         let height = Bookshelf.spineHeight(entry.bookID)
-        let style = Bookshelf.style(entry.bookID, cover: spineColours.colour(entry.bookID))
         let isSelected = entry.id == selectedID
-        return ZStack {
-            RoundedRectangle(cornerRadius: 2.5).fill(style.background)
-            // A little roundness, like a real spine catching the light.
-            LinearGradient(stops: [.init(color: .black.opacity(0.22), location: 0),
-                                   .init(color: .white.opacity(0.10), location: 0.35),
-                                   .init(color: .black.opacity(0.28), location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
-                .clipShape(RoundedRectangle(cornerRadius: 2.5))
-            VStack {
-                Rectangle().fill(style.foreground.opacity(0.45)).frame(height: 1.5).padding(.top, 9)
-                Spacer()
-                Rectangle().fill(style.foreground.opacity(0.45)).frame(height: 1.5).padding(.bottom, 9)
-            }
-            // Read top to bottom, as spines are printed here.
-            HStack(spacing: 8) {
-                Text(entry.title)
-                    .font(.system(size: width < 28 ? 9.5 : 10.5, weight: .semibold, design: .serif))
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                Spacer(minLength: 0)
-                Text(Bookshelf.surname(entry.author))
-                    .font(.system(size: 9, weight: .regular))
-                    .lineLimit(1)
-                    .opacity(0.85)
-            }
-            .foregroundStyle(style.foreground)
-            .padding(.horizontal, 16)
-            .frame(width: height, height: width)
-            .rotationEffect(.degrees(90))
-            .frame(width: width, height: height)
-        }
-        .frame(width: width, height: height)
-        .overlay(RoundedRectangle(cornerRadius: 2.5)
-            .stroke(Color.accentColor, lineWidth: isSelected ? 2 : 0))
+        return Spine(title: entry.title, author: entry.author,
+                     style: Bookshelf.style(entry.title, cover: spineColours.colour(entry.bookID)), width: width, height: height)
+        .overlay(RoundedRectangle(cornerRadius: 2)
+            .stroke(Color.rubric, lineWidth: isSelected ? 2 : 0))
         .shadow(color: .black.opacity(isSelected ? 0.35 : 0.15), radius: isSelected ? 5 : 1, x: 1, y: 1)
         .offset(y: isSelected ? -12 : 0)
         .contentShape(Rectangle())
@@ -151,19 +111,14 @@ struct BookshelfView<Actions: View>: View {
     private func info(_ item: ShelfItem) -> some View {
         let entry = item.entry
         return HStack(spacing: 12) {
-            CachedAsyncImage(url: entry.coverURL) { phase in
-                if case .success(let image) = phase { image.resizable().aspectRatio(contentMode: .fill) }
-                else { RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15)) }
-            }
-            .frame(width: 34, height: 51)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            BookCover(url: entry.coverURL, title: entry.title, author: entry.author, width: 36)
 
             VStack(alignment: .leading, spacing: 2) {
-                Text(entry.title).appFont(size: 13, weight: .semibold).lineLimit(1)
+                Text(entry.title).appFont(size: 14, weight: .semibold, design: .serif).lineLimit(1)
                 Text(entry.author).appFont(size: 11).foregroundStyle(.secondary).lineLimit(1)
                 HStack(spacing: 8) {
                     if let rating = entry.rating, rating > 0 {
-                        Text(String(repeating: "★", count: rating)).foregroundStyle(.orange)
+                        Stars(rating: rating)
                     }
                     ForEach(details(item), id: \.self) { Text($0) }
                 }
@@ -180,13 +135,13 @@ struct BookshelfView<Actions: View>: View {
             }
             Button { model.showBookDetail(item.volumes[0].asBook) } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(Color.accentColor)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.rubric)
                     .frame(width: 32, height: 32)
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .glassCircle(tint: .accentColor)
+            .glassCircle(tint: .rubric)
             .help("View Details")
             .accessibilityLabel(Text("View Details"))
         }
@@ -204,8 +159,8 @@ struct BookshelfView<Actions: View>: View {
         let pages = item.volumes.compactMap { model.bookExtras[$0.bookID]?.pages }
         if item.isSet { bits.append(String(localized: "\(item.volumes.count) volumes")) }
         if !pages.isEmpty { bits.append(String(localized: "\(pages.reduce(0, +)) pages")) }
-        if let date = entry.dateRead, !date.isEmpty { bits.append(String(localized: "read \(date)")) }
-        else if let date = entry.dateAdded, !date.isEmpty { bits.append(String(localized: "added \(date)")) }
+        if let date = entry.dateRead, !date.isEmpty { bits.append(String(localized: "read \(ReadDates.shown(date))")) }
+        else if let date = entry.dateAdded, !date.isEmpty { bits.append(String(localized: "added \(ReadDates.shown(date))")) }
         return bits
     }
 }
@@ -264,8 +219,8 @@ enum Bookshelf {
     }
 
     /// The cover's own colour when it's known, with lettering that reads on it.
-    static func style(_ bookID: String, cover: RGB?) -> Style {
-        guard let cover else { return style(bookID) }
+    static func style(_ title: String, cover: RGB?) -> Style {
+        guard let cover else { return style(title) }
         return Style(background: cover.color,
                      foreground: cover.luminance > 0.55 ? Color(white: 0.12) : Color(white: 0.96))
     }
@@ -289,15 +244,15 @@ enum Bookshelf {
         }
     }
 
-    /// Cloth and leather colours, one per book, the same every time.
-    static func style(_ bookID: String) -> Style {
+    /// Cloth and leather colours, one per title, the same every time.
+    static func style(_ title: String) -> Style {
         let palette: [(Double, Double, Double, Bool)] = [   // r, g, b, light text
             (0.47, 0.13, 0.15, true), (0.13, 0.25, 0.42, true), (0.16, 0.35, 0.27, true),
             (0.85, 0.78, 0.62, false), (0.24, 0.22, 0.25, true), (0.62, 0.36, 0.18, true),
             (0.80, 0.65, 0.30, false), (0.36, 0.20, 0.38, true), (0.88, 0.86, 0.80, false),
             (0.20, 0.42, 0.48, true), (0.66, 0.24, 0.22, true), (0.45, 0.50, 0.32, true),
         ]
-        let pick = palette[Int(hash(bookID + "colour") % UInt64(palette.count))]
+        let pick = palette[Int(hash(title + "colour") % UInt64(palette.count))]
         let background = Color(red: pick.0, green: pick.1, blue: pick.2)
         return Style(background: background,
                      foreground: pick.3 ? Color(white: 0.96) : Color(white: 0.15))

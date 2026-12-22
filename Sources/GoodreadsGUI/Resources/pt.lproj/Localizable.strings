@@ -100,7 +100,7 @@
 "Friends" = "Amigos";
 "from %lld finished in %lld days" = "de %lld terminados em %lld dias";
 "German" = "Alemão";
-"Goal reached 🎉" = "Objetivo alcançado 🎉";
+"Goal reached" = "Objetivo alcançado";
 "Goal: %lld" = "Objetivo: %lld";
 "Goodreads" = "Goodreads";
 "Goodreads accepted the request but the book is still on %@." = "O Goodreads aceitou o pedido, mas o livro continua em %@.";
@@ -598,7 +598,6 @@
 "Apple Books’ folder is hidden: press ⌘⇧G, paste ~/Library/Containers/com.apple.iBooksX/Data/Documents, then click Open." = "A pasta do Apple Books está escondida: carrega em ⌘⇧G, cola ~/Library/Containers/com.apple.iBooksX/Data/Documents e carrega em Abrir.";
 
 /* 2.9 */
-"%@ Goal" = "Meta de %@";
 "%@ is cheaper in Apple Books" = "%@ está mais barato no Apple Books";
 "%@ is free in Apple Books" = "%@ está grátis no Apple Books";
 "%@ ratings" = "%@ classificações";
@@ -616,7 +615,6 @@
 "Bring over to Goodreads" = "Passar para o Goodreads";
 "Choose Share Card… to save it as an image." = "Escolhe Partilhar cartão… para guardar como imagem.";
 "Connect your Kobo by USB, then open this again." = "Liga o Kobo por USB e volta a abrir isto.";
-"Dotted line: where an even pace would be today." = "Linha tracejada: onde estarias hoje a um ritmo constante.";
 "Eject Kobo" = "Ejetar Kobo";
 "Every book on Read has a rating." = "Todos os livros em Lidos têm classificação.";
 "Export Library saves every shelf to one spreadsheet file, close to Goodreads' own export. Signing out keeps your notes and progress history." = "Exportar biblioteca guarda todas as prateleiras numa folha de cálculo, parecida com a exportação do Goodreads. Terminar sessão mantém as tuas notas e o histórico de progresso.";
@@ -625,9 +623,6 @@
 "Friends who’ve joined this year’s Reading Challenge race here too." = "Os amigos que aderiram ao desafio de leitura deste ano também correm aqui.";
 "General" = "Geral";
 "Getting your year ready… %lld of %lld" = "A preparar o teu ano… %lld de %lld";
-"Good afternoon" = "Boa tarde";
-"Good evening" = "Boa noite";
-"Good morning" = "Bom dia";
 "Hidden gem" = "Pérola escondida";
 "Highlights and notes (%lld)" = "Destaques e notas (%lld)";
 "Kinder than most readers (they gave %@)" = "Mais generoso do que a maioria (deram %@)";
@@ -708,11 +703,9 @@
 "days in a row" = "dias seguidos";
 "e.g. Wook" = "ex.: Wook";
 "finished this month" = "acabados este mês";
-"of %lld" = "de %lld";
 "only %@ ratings" = "só %@ classificações";
 "or drop a file here, then open it in Apple Books or send it to your Kobo." = "ou larga aqui um ficheiro; depois abre-o no Apple Books ou envia-o para o Kobo.";
 "then %@" = "depois %@";
-"to this year’s goal" = "até à meta deste ano";
 "Calibre" = "Calibre";
 "Highlights and notes you made in Calibre’s e-book viewer." = "Destaques e notas que fizeste no leitor de e-books do Calibre.";
 "No Calibre library found. Choose it in Settings → Reading Apps." = "Não foi encontrada nenhuma biblioteca do Calibre. Escolhe-a em Definições → Apps de leitura.";
@@ -824,9 +817,6 @@
 "You’ve seen them all for now." = "Por agora já viste todos.";
 "Find More" = "Procurar mais";
 "Bring back the last book" = "Voltar a mostrar o último livro";
-"WANT TO READ" = "QUERO LER";
-"PASS" = "PASSAR";
-"READ IT" = "JÁ LI";
 "Pass" = "Passar";
 "I’ve read it" = "Já li";
 
@@ -867,7 +857,6 @@
 "Squares you ticked yourself are cleared." = "As casas que marcaste à mão são apagadas.";
 "Bingo %@" = "Bingo %@";
 "%lld of %lld · %lld books read this year" = "%lld de %lld · %lld livros lidos este ano";
-"BINGO ×%lld!" = "BINGO ×%lld!";
 "Deal a new card from your gaps" = "Faz um cartão novo a partir do que te falta";
 "Ticked" = "Marcada";
 "You’ve never done this." = "Nunca fizeste isto.";
@@ -1015,3 +1004,10 @@
 "Not set" = "Por definir";
 "Free ebooks and audiobooks from Portugal’s public libraries. With your region set, Where to Get It searches its catalogue for the book." = "Ebooks e audiolivros grátis das bibliotecas públicas portuguesas. Com a tua região definida, “Onde arranjar” procura o livro no catálogo dela.";
 "Read More Than Once" = "Lidos mais do que uma vez";
+
+/* The look: Home, the year's shelf */
+"of %lld books in %@" = "de %1$lld livros em %2$@";
+"today" = "hoje";
+"Where an even pace would be today" = "Onde estarias hoje a um ritmo constante";
+"Also Reading" = "Também a ler";
+"Each towards their own goal. The mark is an even pace today." = "Cada um rumo à sua meta. A marca é um ritmo constante hoje.";

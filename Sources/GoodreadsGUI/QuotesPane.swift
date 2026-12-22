@@ -87,10 +87,10 @@ struct QuotesPane: View {
         let shown = QuoteLibrary.filter(books, search)
         Group {
             if books.isEmpty {
-                EmptyQuotes(loaded: loaded)
+                EmptyPane(text: loaded ? String(localized: "Quotes you save in a book’s notes, or import with File → Import Highlights, show up here.")
+                                       : String(localized: "Loading…"), isLoading: !loaded)
             } else if shown.isEmpty {
-                VStack { Spacer(); Text("Nothing matches “\(search)”.").foregroundStyle(.secondary); Spacer() }
-                    .frame(maxWidth: .infinity)
+                EmptyPane(text: String(localized: "Nothing matches “\(search)”."))
             } else {
                 List {
                     ForEach(shown) { book in
@@ -149,17 +149,9 @@ struct QuotesPane: View {
                                       coverURL: book.coverURL, rating: nil, goodreadsID: book.bookID))
         } label: {
             HStack(spacing: 8) {
-                CachedAsyncImage(url: book.coverURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        RoundedRectangle(cornerRadius: 2).fill(Color.secondary.opacity(0.15))
-                    }
-                }
-                .frame(width: 20, height: 30)
-                .clipShape(RoundedRectangle(cornerRadius: 2))
+                BookCover(url: book.coverURL, title: book.title, author: book.author, width: 24)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(book.title).appFont(size: 12, weight: .semibold).foregroundStyle(.primary)
+                    Text(book.title).appFont(size: 14, weight: .semibold, design: .serif).foregroundStyle(.primary)
                     if !book.author.isEmpty {
                         Text(book.author).appFont(size: 11).foregroundStyle(.secondary)
                     }
@@ -174,14 +166,7 @@ struct QuotesPane: View {
 
     private func quoteRow(_ quote: SavedQuote, in book: QuoteBook) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "quote.opening")
-                .appFont(size: 10)
-                .foregroundStyle(.secondary)
-                .padding(.top, 3)
-            Text(quote.text)
-                .appFont(size: 13, italic: true)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
+            QuoteText(text: quote.text).frame(maxWidth: 680, alignment: .leading)
             Spacer(minLength: 8)
             Menu {
                 Button("Copy") { copy(quote, from: book) }
@@ -192,14 +177,15 @@ struct QuotesPane: View {
                                               coverURL: book.coverURL, rating: nil, goodreadsID: book.bookID))
                 }
             } label: {
-                Image(systemName: "ellipsis.circle")
+                Image(systemName: "ellipsis")
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .opacity(0.5)
             .accessibilityLabel(Text("Actions for this quote"))
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
         .contextMenu {
             Button("Copy") { copy(quote, from: book) }
             Button("Share as Image…") { sharing = (book, quote) }
@@ -220,22 +206,21 @@ private struct QuoteShare: Identifiable {
     var id: String { quote.id }
 }
 
-private struct EmptyQuotes: View {
-    let loaded: Bool
+/// A quote as a book would set it: upright, with room between the lines and
+/// its opening mark out in the margin.
+struct QuoteText: View {
+    let text: String
+    var size: CGFloat = 15
+
     var body: some View {
-        VStack(spacing: 10) {
-            Spacer()
-            Image(systemName: "quote.bubble")
-                .appFont(size: 40)
-                .foregroundStyle(.tertiary)
-            Text(loaded ? String(localized: "Quotes you save in a book’s notes, or import with File → Import Highlights, show up here.")
-                        : String(localized: "Loading…"))
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 360)
-            Spacer()
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(verbatim: "“").foregroundStyle(Color.rubric).accessibilityHidden(true)
+            Text(text)
+                .lineSpacing(4)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .appFont(size: size, design: .serif)
     }
 }
 
@@ -247,27 +232,21 @@ struct QuoteCard: View {
     let author: String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Image(systemName: "quote.opening")
-                .font(.system(size: 28, weight: .bold))
-                .opacity(0.5)
-            Text(quote)
-                .font(.system(size: quote.count > 280 ? 19 : 24, weight: .medium, design: .serif))
-                .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 15, weight: .semibold))
-                if !author.isEmpty { Text(author).font(.system(size: 13)).opacity(0.75) }
+        VStack(alignment: .leading, spacing: 28) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(verbatim: "“").opacity(0.6)
+                Text(quote).lineSpacing(6).fixedSize(horizontal: false, vertical: true)
             }
+            .font(.system(size: quote.count > 280 ? 19 : 25, design: .serif))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 15, weight: .semibold, design: .serif))
+                if !author.isEmpty { Text(author).font(.system(size: 13, design: .serif)).opacity(0.75) }
+            }
+            .padding(.leading, 18)
         }
-        .foregroundStyle(.white)
-        .padding(36)
+        .padding(44)
         .frame(width: 560, alignment: .leading)
-        .background(
-            LinearGradient(colors: [Color(red: 0.36, green: 0.22, blue: 0.13),
-                                    Color(red: 0.62, green: 0.39, blue: 0.20)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .clothCover(Cloth.red)
     }
 }
 
@@ -283,7 +262,7 @@ private struct QuoteImageSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             GlassHeader {
-                Text("Share Quote").appFont(size: 13, weight: .semibold)
+                Text("Share Quote").heading(13)
                 Spacer()
                 Button("Close") { dismiss() }
                     .keyboardShortcut(.cancelAction)

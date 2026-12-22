@@ -60,7 +60,7 @@ struct UpdateNotesView: View {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.down.app")
                     .appFont(size: 26)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.rubric)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("OpenShelf \(update.version)")
                         .appFont(size: 15, weight: .semibold)

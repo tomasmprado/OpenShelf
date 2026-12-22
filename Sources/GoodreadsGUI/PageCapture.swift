@@ -306,7 +306,7 @@ private struct PageImage: View {
                 ForEach(lines) { line in
                     let isOn = selected?.contains(line.id) == true
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(isOn ? Color.yellow.opacity(0.45) : Color.accentColor.opacity(0.12))
+                        .fill(isOn ? Color.yellow.opacity(0.45) : Color.rubric.opacity(0.12))
                         .frame(width: line.box.width * fit.width, height: line.box.height * fit.height)
                         .offset(x: fit.minX + line.box.minX * fit.width, y: fit.minY + line.box.minY * fit.height)
                 }

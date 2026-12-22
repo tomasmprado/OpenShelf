@@ -21,7 +21,7 @@ struct FinishSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .appFont(size: 14, weight: .semibold)
+                    .heading(17)
                     .lineLimit(2)
                 Text(author)
                     .appFont(size: 12)
@@ -83,7 +83,7 @@ struct StarPicker: View {
                 } label: {
                     Image(systemName: star <= rating ? "star.fill" : "star")
                         .appFont(size: size)
-                        .foregroundStyle(star <= rating ? Color.yellow : Color.secondary.opacity(0.5))
+                        .foregroundStyle(star <= rating ? Color.rubric : Color.secondary.opacity(0.5))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(star) stars")

@@ -184,46 +184,30 @@ struct StatsPane: View {
         Group {
             if let stats = model.readingStats, stats.totalRead > 0 {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        goalCard(stats)
-                        HStack(alignment: .top, spacing: 16) {
-                            numberCard(String(localized: "Books read"), "\(stats.totalRead)", symbol: "books.vertical")
-                            numberCard(String(localized: "Average rating"),
-                                       stats.averageRating.map { String(format: "%.1f ★", $0) } ?? "—",
-                                       symbol: "star")
-                            numberCard(String(localized: "Currently reading"), "\(model.currentlyReading.count)",
-                                       symbol: "book")
-                            if stats.pagesThisYear > 0 {
-                                numberCard(String(localized: "Pages this year"),
-                                           stats.pagesThisYear.formatted(), symbol: "doc.plaintext")
-                            }
-                        }
-                        .glassGroup(spacing: 16)
-                        perYearCard(stats)
+                    VStack(alignment: .leading, spacing: 28) {
+                        goalPart(stats)
+                        figures(stats).pagePart()
+                        perYear(stats).pagePart()
                         ReadingTimeCard(model: model)
-                        HStack(alignment: .top, spacing: 16) {
-                            ratingsCard(stats)
-                            authorsCard(stats)
+                        HStack(alignment: .top, spacing: 48) {
+                            ratings(stats)
+                            authors(stats)
                         }
-                        extrasCard(stats)
+                        .pagePart()
+                        pagesAndGenres(stats).pagePart()
                         RereadsCard(model: model, books: stats.reread)
                         AuthorsMapCard(model: model)
                         LoansCard(model: model)
                         AbandonedCard(model: model)
                     }
-                    .padding(16)
+                    .padding(28)
+                    .frame(maxWidth: 1040)
+                    .frame(maxWidth: .infinity)
                 }
             } else {
-                VStack(spacing: 10) {
-                    Spacer()
-                    Image(systemName: model.isLoadingStats ? "hourglass" : "chart.bar")
-                        .appFont(size: 40)
-                        .foregroundStyle(.tertiary)
-                    Text(model.isLoadingStats ? String(localized: "Counting your books…") : String(localized: "Mark a book read and your stats show up here."))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity)
+                EmptyPane(text: model.isLoadingStats ? String(localized: "Counting your books…")
+                                                     : String(localized: "Mark a book read and your stats show up here."),
+                          isLoading: model.isLoadingStats)
             }
         }
         .navigationTitle("Stats")
@@ -250,99 +234,92 @@ struct StatsPane: View {
         .task { await model.loadStats() }
     }
 
-    // MARK: Cards
+    // MARK: Parts
 
-    private func goalCard(_ stats: ReadingStats) -> some View {
-        let goal = prefs.yearlyGoal
-        let expected = ReadingStats.expectedByToday(goal: goal)
+    private func goalPart(_ stats: ReadingStats) -> some View {
         let year = Calendar.current.component(.year, from: Date())
-        let read = model.readThisYear
-        let ahead = read - expected
-
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 16) {
+            YearShelf(model: model, goal: prefs.yearlyGoal, height: 132)
             HStack {
-                Text("\(String(year)) Reading Goal")
-                    .appFont(size: 13, weight: .semibold)
+                Text("Books read each month this year").heading(13)
                 Spacer()
                 if prefs.useGoodreadsChallenge, model.challenge?.goal != nil {
                     Button("Goodreads Reading Challenge") {
                         NSWorkspace.shared.open(GoodreadsChallenge.url(year: year))
                     }
-                    .buttonStyle(.link)
+                    .textLink()
                     .appFont(size: 11)
                     .help("Your goal comes from your Reading Challenge. Change it there.")
                 } else {
-                    Stepper("Goal: \(goal)", value: $prefs.yearlyGoal, in: 1...500)
+                    Stepper("Goal: \(prefs.yearlyGoal)", value: $prefs.yearlyGoal, in: 1...500)
                         .appFont(size: 11)
                         .fixedSize()
                 }
             }
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(read)")
-                    .appFont(size: 34, weight: .bold, design: .rounded)
-                Text("of \(goal) books")
-                    .foregroundStyle(.secondary)
-            }
-            ProgressView(value: Double(min(read, goal)), total: Double(goal))
-            Text(ahead >= 0
-                 ? (read >= goal ? String(localized: "Goal reached 🎉") : String(localized: "\(ahead) ahead of schedule"))
-                 : String(localized: "\(-ahead) behind schedule"))
-                .appFont(size: 11)
-                .foregroundStyle(ahead >= 0 ? Color.green : Color.orange)
-
-            Chart(Array(stats.thisYearByMonth.enumerated()), id: \.offset) { month, count in
-                BarMark(x: .value("Month", monthName(month)), y: .value("Books", count))
-                    .foregroundStyle(Color.accentColor.gradient)
-            }
-            .chartXScale(domain: (0..<12).map(monthName))
-            .frame(height: 90)
-            .accessibilityLabel(Text("Books read each month this year"))
+            bars(stats.thisYearByMonth.enumerated().map { (monthName($0.offset), $0.element) }, "Month", "Books",
+                 current: monthName(Calendar.current.component(.month, from: Date()) - 1), height: 96)
+                .accessibilityLabel(Text("Books read each month this year"))
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 18)
     }
 
-    private func numberCard(_ title: String, _ value: String, symbol: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: symbol)
-                .appFont(size: 11)
-                .foregroundStyle(.secondary)
-            Text(value)
-                .appFont(size: 24, weight: .semibold, design: .rounded)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 16)
-    }
-
-    private func perYearCard(_ stats: ReadingStats) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Books per Year")
-                .appFont(size: 13, weight: .semibold)
-            Chart(stats.byYear.suffix(10)) { item in
-                BarMark(x: .value("Year", String(item.year)), y: .value("Books", item.count))
-                    .foregroundStyle(Color.accentColor.gradient)
-                    .annotation(position: .top) {
-                        if item.count > 0 {
-                            Text("\(item.count)").appFont(size: 9).foregroundStyle(.secondary)
-                        }
+    /// Bars in ink, the current one in the accent colour, with their numbers on top.
+    private func bars(_ items: [(label: String, count: Int)], _ axis: LocalizedStringKey, _ unit: LocalizedStringKey,
+                      current: String, height: CGFloat) -> some View {
+        Chart(items, id: \.label) { item in
+            BarMark(x: .value(axis, item.label), y: .value(unit, item.count), width: .ratio(0.55))
+                .foregroundStyle(item.label == current ? Color.rubric : Color.primary.opacity(0.32))
+                .annotation(position: .top, spacing: 3) {
+                    if item.count > 0 {
+                        Text(verbatim: item.count.formatted()).appFont(size: 11, design: .serif).foregroundStyle(.secondary)
                     }
-            }
-            .frame(height: 150)
-            .accessibilityLabel(Text("Books per year"))
+                }
         }
-        .padding(16)
-        .glassCard(cornerRadius: 18)
+        .chartXScale(domain: items.map(\.label))
+        .chartXAxis { AxisMarks { AxisValueLabel() } }
+        .chartYAxis(.hidden)
+        .frame(height: height)
+    }
+
+    private func figures(_ stats: ReadingStats) -> some View {
+        HStack(alignment: .top, spacing: 24) {
+            figure(String(localized: "Books read"), stats.totalRead.formatted())
+            figure(String(localized: "Average rating"),
+                   stats.averageRating.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—")
+            figure(String(localized: "Currently reading"), "\(model.currentlyReading.count)")
+            if stats.pagesThisYear > 0 {
+                figure(String(localized: "Pages this year"), stats.pagesThisYear.formatted())
+            }
+        }
+    }
+
+    private func figure(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: value).appFont(size: 26, weight: .semibold, design: .serif)
+            Text(title).appFont(size: 12).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var thisYear: String { String(Calendar.current.component(.year, from: Date())) }
+
+    private func perYear(_ stats: ReadingStats) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Books per Year").heading()
+            bars(stats.byYear.suffix(10).map { (String($0.year), $0.count) }, "Year", "Books", current: thisYear, height: 160)
+                .accessibilityLabel(Text("Books per year"))
+        }
     }
 
     /// Pages per year and top genres — only as complete as the book pages
-    /// fetched so far, which this card also offers to fill in.
-    private func extrasCard(_ stats: ReadingStats) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Pages and Genres")
-                    .appFont(size: 13, weight: .semibold)
+    /// fetched so far, which this part also offers to fill in.
+    private func pagesAndGenres(_ stats: ReadingStats) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Pages and Genres").heading()
+                Text("Known for \(stats.booksWithExtras) of \(stats.totalRead) books read.")
+                    .appFont(size: 11)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 if model.isFillingExtras {
                     ProgressView(value: Double(model.extrasDone), total: Double(max(model.extrasTotal, 1)))
@@ -357,88 +334,66 @@ struct StatsPane: View {
                         .help("Fetch the Goodreads page of each read book for its page count and genres")
                 }
             }
-            Text("Known for \(stats.booksWithExtras) of \(stats.totalRead) books read.")
-                .appFont(size: 11)
-                .foregroundStyle(.secondary)
 
             if stats.booksWithExtras > 0 {
-                HStack(alignment: .top, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Pages per Year")
-                            .appFont(size: 12, weight: .medium)
-                        Chart(stats.pagesByYear.suffix(10)) { item in
-                            BarMark(x: .value("Year", String(item.year)), y: .value("Pages", item.count))
-                                .foregroundStyle(Color.teal.gradient)
-                        }
-                        .frame(height: 130)
-                        .accessibilityLabel(Text("Pages per year"))
+                HStack(alignment: .top, spacing: 48) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Pages per Year").heading(13)
+                        bars(stats.pagesByYear.suffix(10).map { (String($0.year), $0.count) }, "Year", "Pages",
+                             current: thisYear, height: 150)
+                            .accessibilityLabel(Text("Pages per year"))
                     }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Top Genres")
-                            .appFont(size: 12, weight: .medium)
-                        ForEach(stats.topGenres) { item in
-                            HStack {
-                                Text(GenreNames.display(item.genre)).appFont(size: 12).lineLimit(1)
-                                Spacer()
-                                Text("\(item.count)").appFont(size: 12).foregroundStyle(.secondary)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Top Genres").heading(13)
+                        ForEach(stats.topGenres) { CountRow(name: GenreNames.display($0.genre), count: $0.count) }
                     }
-                    .frame(width: 200)
+                    .frame(width: 220)
                 }
             }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 18)
     }
 
-    private func ratingsCard(_ stats: ReadingStats) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Your Ratings")
-                .appFont(size: 13, weight: .semibold)
-            Chart(Array(stats.ratingCounts.enumerated()), id: \.offset) { index, count in
-                BarMark(x: .value("Books", count), y: .value("Stars", String(repeating: "★", count: index + 1)))
-                    .foregroundStyle(Color.yellow.gradient)
-            }
-            .chartYScale(domain: (1...5).reversed().map { String(repeating: "★", count: $0) })
-            .frame(height: 130)
-            .accessibilityLabel(Text("How many books got each rating"))
+    private func ratings(_ stats: ReadingStats) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Your Ratings").heading()
+            RatingBars(counts: stats.ratingCounts, showsCounts: true)
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 18)
     }
 
-    private func authorsCard(_ stats: ReadingStats) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Most-Read Authors")
-                .appFont(size: 13, weight: .semibold)
+    private func authors(_ stats: ReadingStats) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Most-Read Authors").heading().padding(.bottom, 4)
             if stats.topAuthors.isEmpty {
                 Text("No author read more than once yet.")
                     .appFont(size: 12)
                     .foregroundStyle(.secondary)
             }
-            ForEach(stats.topAuthors) { item in
-                HStack {
-                    Text(item.author).appFont(size: 12).lineLimit(1)
-                    Spacer()
-                    Text("\(item.count)").appFont(size: 12).foregroundStyle(.secondary)
-                }
-                .accessibilityElement(children: .combine)
-            }
+            ForEach(stats.topAuthors) { CountRow(name: $0.author, count: $0.count) }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .glassCard(cornerRadius: 18)
     }
 
     private func monthName(_ index: Int) -> String {
         // Three-letter names: the one-letter ones repeat (J, J, M, M…), and
         // the chart would merge their bars.
         Calendar.current.shortMonthSymbols[index]
+    }
+}
+
+/// A name and how many, for authors, genres and countries.
+struct CountRow: View {
+    let name: String
+    let count: Int
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(name).appFont(size: 12).lineLimit(1)
+            Spacer()
+            Text(verbatim: "\(count)").appFont(size: 13, design: .serif).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
