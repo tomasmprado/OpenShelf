@@ -478,6 +478,10 @@ Sources/GoodreadsGUI/
   MyReviews.swift         the copy of your Goodreads reviews
   Rereads.swift           every date a book was read, and earlier ones kept here
   Loans.swift             books you lent, with reminders
+  AtHome.swift            the paper books you have, by place
+  Words.swift             words you met, looked up with Dictionary Services
+  Centuries.swift         the Read shelf by the century books were written in
+  QuoteBookPDF.swift      quotes laid out as an A5 PDF (Core Text)
   Intents.swift           Shortcuts and Siri actions
   WidgetBridge.swift      keeps the widgets' snapshot up to date
   WidgetData.swift        the snapshot format, shared with the widget

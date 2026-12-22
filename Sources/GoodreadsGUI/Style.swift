@@ -224,23 +224,16 @@ struct Spine: View {
     let width: CGFloat
     let height: CGFloat
     var showsTitle = true
+    /// Only the outline and the title: a book still to be read.
+    var outlined = false
 
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 2).fill(style.background)
-            // A little roundness, like cloth catching the light.
-            LinearGradient(stops: [.init(color: .black.opacity(0.14), location: 0),
-                                   .init(color: .white.opacity(0.08), location: 0.3),
-                                   .init(color: .black.opacity(0.16), location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
-                .clipShape(RoundedRectangle(cornerRadius: 2))
-            VStack {
-                Rectangle().frame(height: 1.5)
-                Spacer()
-                Rectangle().frame(height: 1.5)
+            if outlined {
+                RoundedRectangle(cornerRadius: 2).strokeBorder(Color.primary.opacity(0.18), lineWidth: 1).contentShape(Rectangle())
+            } else {
+                cloth
             }
-            .foregroundStyle(style.foreground.opacity(0.5))
-            .padding(.vertical, height * 0.06)
             if showsTitle, width >= 14, !title.isEmpty {
                 // Read top to bottom, as spines are printed here.
                 // The author too when both fit; a long title takes a second line.
@@ -265,6 +258,25 @@ struct Spine: View {
             }
         }
         .frame(width: width, height: height)
+    }
+
+    private var cloth: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 2).fill(style.background)
+            // A little roundness, like cloth catching the light.
+            LinearGradient(stops: [.init(color: .black.opacity(0.14), location: 0),
+                                   .init(color: .white.opacity(0.08), location: 0.3),
+                                   .init(color: .black.opacity(0.16), location: 1)],
+                           startPoint: .leading, endPoint: .trailing)
+                .clipShape(RoundedRectangle(cornerRadius: 2))
+            VStack {
+                Rectangle().frame(height: 1.5)
+                Spacer()
+                Rectangle().frame(height: 1.5)
+            }
+            .foregroundStyle(style.foreground.opacity(0.5))
+            .padding(.vertical, height * 0.06)
+        }
     }
 }
 
@@ -322,11 +334,12 @@ struct YearShelf: View {
             let pages = (0..<read).map { $0 < books.count ? model.bookExtras[books[$0].bookID]?.pages : nil }
             let gap = Self.gap(max(goal, read))
             let widths = Self.widths(pages: pages, toGo: max(0, goal - read), available: proxy.size.width - 8, gap: gap)
+            let next = Array(model.booksToCome.prefix(max(0, goal - read)))
             let today = 4 + widths.prefix(expected).reduce(0) { $0 + $1 + gap } - gap / 2
             ZStack(alignment: .topLeading) {
                 HStack(alignment: .bottom, spacing: gap) {
                     ForEach(Array(widths.enumerated()), id: \.offset) { index, width in
-                        spine(index, read: read, width: width)
+                        spine(index, read: read, width: width, next: next)
                     }
                 }
                 .padding(.leading, 4)
@@ -356,7 +369,7 @@ struct YearShelf: View {
     }
 
     @ViewBuilder
-    private func spine(_ index: Int, read: Int, width: CGFloat) -> some View {
+    private func spine(_ index: Int, read: Int, width: CGFloat, next: [ShelfEntry]) -> some View {
         // Each keeps its own height, between four fifths and all of the shelf's.
         let id = index < books.count ? books[index].bookID : "slot \(index)"
         let tall = height * (0.8 + 0.2 * CGFloat(Bookshelf.hash(id) % 36) / 35)
@@ -373,6 +386,17 @@ struct YearShelf: View {
         } else if index < read {
             Spine(title: "", author: "", style: Bookshelf.style(id), width: width, height: tall)
                 .accessibilityHidden(true)
+        } else if next.indices.contains(index - read) {
+            // One to go, with the name of the book that would fill it.
+            let book = next[index - read]
+            let done = model.queueDates[book.bookID] ?? model.finishEstimate(for: book)
+            Button { model.showBookDetail(book.asBook) } label: {
+                Spine(title: book.title, author: book.author, style: .init(background: .clear, foreground: .secondary),
+                      width: width, height: tall, showsTitle: height >= 90, outlined: true)
+            }
+            .buttonStyle(.plain)
+            .help(done.map { String(localized: "\(book.title), done around \(LibraryModel.shortDate($0))") } ?? "\(book.title) — \(book.author)")
+            .accessibilityLabel(Text("To go: \(book.title), \(book.author)"))
         } else {
             RoundedRectangle(cornerRadius: 2).strokeBorder(Color.primary.opacity(0.18), lineWidth: 1)
                 .frame(width: width, height: tall)

@@ -43,6 +43,7 @@ struct GoodreadsGUIApp: App {
         .defaultSize(width: 820, height: 680)
         .commands {
             TextSizeCommands()
+            PaneCommands()
             CommandGroup(replacing: .newItem) { }
             CommandGroup(after: .importExport) {
                 Button("Reading Apps…") {
@@ -68,6 +69,10 @@ struct GoodreadsGUIApp: App {
                     LibraryModel.shared.activeSheet = .scanBarcode
                 }
                 .keyboardShortcut("b", modifiers: [.command, .shift])
+                Button("Scan Books at Home…") {
+                    WindowManager.shared.openMain?()
+                    LibraryModel.shared.activeSheet = .scanHome
+                }
                 Divider()
                 Button("Back Up Notes & Progress…") {
                     Task {
@@ -88,5 +93,30 @@ struct GoodreadsGUIApp: App {
         Settings {
             PreferencesView()
         }
+    }
+}
+
+/// The Go menu: ⌘1–⌘6 for the panes, in the sidebar's order, and ⌘R.
+private struct PaneCommands: Commands {
+    var body: some Commands {
+        CommandMenu("Go") {
+            go("Home", .home, "1")
+            go("Suggestions", .suggestions, "2")
+            go("Friends", .friends, "3")
+            go("Stats", .stats, "4")
+            go("Notes", .quotes, "5")
+            go("At Home", .atHome, "6")
+            Divider()
+            Button("Reload") { Task { await LibraryModel.shared.reloadPane() } }
+                .keyboardShortcut("r", modifiers: .command)
+        }
+    }
+
+    private func go(_ title: LocalizedStringKey, _ pane: LibraryModel.Pane, _ key: KeyEquivalent) -> some View {
+        Button(title) {
+            WindowManager.shared.openMain?()
+            LibraryModel.shared.selection = pane
+        }
+        .keyboardShortcut(key, modifiers: .command)
     }
 }

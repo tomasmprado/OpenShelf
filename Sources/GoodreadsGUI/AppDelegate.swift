@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             await InfluenceAtlas.shared.load()
         }
         LetterBox.shared.startDelivering()
-        Task { await LibraryModel.shared.reloadLoans() }
+        Task { await LibraryModel.shared.reloadLoans(); await LibraryModel.shared.reloadOwned() }
         // The Soundtrack is gone: forget its Spotify sign-in and settings.
         Keychain.write("", for: "spotify-refresh-token")
         for key in ["spotifyClientID", "soundtrackEnergy"] { UserDefaults.standard.removeObject(forKey: key) }

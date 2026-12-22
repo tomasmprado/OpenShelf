@@ -167,7 +167,12 @@ enum MCPTools {
             return ["total_books": found.count, "books": found.prefix(limit).map { item -> [String: Any] in
                 var row: [String: Any] = ["book_id": item.book.bookID, "title": item.book.title, "author": item.book.author]
                 if !item.book.note.isEmpty { row["note"] = item.book.note }
-                if !item.book.quotes.isEmpty { row["quotes"] = item.book.quotes.map(\.text) }
+                if !item.book.quotes.isEmpty { row["quotes"] = item.book.quotes.map { quote -> [String: Any] in
+                    var line: [String: Any] = ["text": quote.text]
+                    if !quote.detail.page.isEmpty { line["page"] = quote.detail.page }
+                    if !quote.detail.themes.isEmpty { line["themes"] = quote.detail.themes }
+                    return line
+                } }
                 if !item.review.isEmpty { row["my_review"] = item.review }
                 return row
             }] as [String: Any]
@@ -365,7 +370,7 @@ enum MCPTools {
             return model.status?.text ?? "Updated “\(entry.title)”."
         },
         Tool(name: "mark_read", title: "Mark a book as read",
-             description: "Moves a book to Read with today's date and an optional 1–5 star rating and note.",
+             description: "Moves a book to Read with today's date and an optional 1–5 star rating and note. A book already on Read keeps the date it has.",
              properties: ["book_id": bookID,
                           "rating": ["type": "integer", "minimum": 1, "maximum": 5],
                           "note": ["type": "string", "description": "Optional review/note"]],
@@ -374,7 +379,8 @@ enum MCPTools {
             let id = try args.requiredString("book_id")
             let title = knownTitle(id) ?? id
             await model.finish(bookID: id, title: title, rating: args.int("rating").map { min(max($0, 1), 5) },
-                               dateRead: Date(), note: args.string("note") ?? "")
+                               dateRead: ShelfEntry.finishDate(of: id, read: ShelfCache.read(.read)?.entries ?? []),
+                               note: args.string("note") ?? "")
             try checkStatus(model)
             await model.loadCurrentlyReading(force: true)
             await refresh([.read])

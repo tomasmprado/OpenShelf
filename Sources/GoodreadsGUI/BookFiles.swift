@@ -164,7 +164,7 @@ struct BookFileSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Your Copy").appFont(size: 12, weight: .semibold)
+            Text("Your Copy").heading()
             if let file {
                 HStack(spacing: 8) {
                     Image(systemName: file.pathExtension.lowercased() == "pdf" ? "doc.richtext" : "book.closed")
@@ -207,7 +207,7 @@ struct BookFileSection: View {
                 Text(message).appFont(size: 11).foregroundStyle(.orange)
             }
         }
-        .padding(8)
+        .padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: 8).strokeBorder(isTargeted ? Color.rubric : .clear, lineWidth: 2))
         .onDrop(of: [.fileURL], isTargeted: $isTargeted) { providers in
             guard let provider = providers.first else { return false }

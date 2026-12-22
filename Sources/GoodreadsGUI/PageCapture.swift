@@ -95,6 +95,19 @@ enum PageReader {
     }
 
     /// A picture file, the right way up.
+    /// The number printed at the top or foot of the page — of the page the
+    /// chosen lines are on, when two are open.
+    static func pageNumber(in lines: [PageLine], near chosen: ClosedRange<Int>) -> String? {
+        let numbers = lines.filter { $0.text.wholeMatch(of: /[\s\-–—|]*\d{1,4}[\s\-–—|]*/) != nil }
+        let text = lines.filter { line in !numbers.contains(line) }
+        guard let top = text.map(\.box.midY).min(), let foot = text.map(\.box.midY).max(),
+              lines.indices.contains(chosen.lowerBound) else { return nil }
+        let x = lines[chosen.lowerBound].box.midX
+        return numbers.filter { $0.box.midY < top || $0.box.midY > foot }
+            .min { abs($0.box.midX - x) < abs($1.box.midX - x) }
+            .map { $0.text.filter(\.isNumber) }
+    }
+
     static func image(at url: URL) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(source, 0, [
@@ -115,7 +128,7 @@ struct QuoteCaptureSheet: View {
     @ObservedObject var model: LibraryModel
     /// Set when it's for one book, whose notes are open; otherwise you pick the book.
     var bookTitle: String?
-    var onQuote: ((String) -> Void)?
+    var onQuote: ((String, QuoteDetail) -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     @StateObject private var camera = BarcodeCamera()
@@ -124,6 +137,8 @@ struct QuoteCaptureSheet: View {
     @State private var isReading = false
     @State private var selected: ClosedRange<Int>?
     @State private var text = ""
+    @State private var pageNumber = ""
+    @State private var themes = ""
     @State private var bookID = ""
     @State private var added = 0
 
@@ -178,6 +193,7 @@ struct QuoteCaptureSheet: View {
         .onChange(of: selected) { range in
             guard let range else { return }
             text = PageReader.join(lines[range].map(\.text))
+            pageNumber = PageReader.pageNumber(in: lines, near: range) ?? pageNumber
         }
     }
 
@@ -228,8 +244,9 @@ struct QuoteCaptureSheet: View {
             .padding(4)
             .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.08)))
             .accessibilityLabel(Text("Quote"))
+        QuoteDetailFields(page: $pageNumber, themes: $themes)
         HStack {
-            Button("New Photo") { image = nil; lines = []; selected = nil; text = "" }
+            Button("New Photo") { image = nil; lines = []; selected = nil; text = ""; pageNumber = "" }
             Button { if let image { show(PageReader.rotated(image)) } } label: {
                 Label("Turn", systemImage: "rotate.right")
             }
@@ -276,11 +293,12 @@ struct QuoteCaptureSheet: View {
 
     private func addQuote() {
         let quote = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let detail = QuoteDetail(page: pageNumber.trimmingCharacters(in: .whitespaces), themes: QuoteDetail.themes(from: themes))
         if let onQuote {
-            onQuote(quote)
+            onQuote(quote, detail)
         } else {
             let bookID = bookID
-            Task { await BookNotes.add(quote, to: bookID) }
+            Task { await BookNotes.add(quote, detail, to: bookID) }
         }
         added += 1
         selected = nil

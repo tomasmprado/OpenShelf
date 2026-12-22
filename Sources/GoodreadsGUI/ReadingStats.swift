@@ -11,6 +11,8 @@ struct BookExtras: Codable, Sendable, Equatable {
     var rating: Double? = nil
     /// How many people rated it on Goodreads — for Year in Books' most and least shelved.
     var ratingsCount: Int? = nil
+    /// The year the work first came out, negative before Christ. Absent before 3.7.
+    var year: Int? = nil
 
     private static let namespace = "book-extras"
     private static let key = "all"
@@ -31,13 +33,23 @@ struct BookExtras: Codable, Sendable, Equatable {
         let genres = current?.genres.isEmpty == false ? current!.genres : google.genresFromCategories
         let pages = current?.pages ?? google.pageCount
         guard pages != nil || !genres.isEmpty else { return }
-        await save(BookExtras(pages: pages, genres: genres, rating: current?.rating, ratingsCount: current?.ratingsCount),
-                   for: entry.bookID)
+        await save(BookExtras(pages: pages, genres: genres, rating: current?.rating, ratingsCount: current?.ratingsCount,
+                              year: current?.year), for: entry.bookID)
     }
 
     static func save(_ extras: BookExtras, for bookID: String) async {
         await DataCache.shared.modify([String: BookExtras].self, namespace, key, default: [:]) {
             $0[bookID] = extras
+        }
+    }
+
+    static func saveYears(_ years: [String: Int]) async {
+        await DataCache.shared.modify([String: BookExtras].self, namespace, key, default: [:]) { all in
+            for (bookID, year) in years {
+                var extras = all[bookID] ?? BookExtras(pages: nil, genres: [])
+                extras.year = year
+                all[bookID] = extras
+            }
         }
     }
 }
@@ -63,6 +75,11 @@ struct ReadingStats: Equatable {
         var id: String { genre }
     }
 
+    struct YearSoFar: Equatable {
+        var books = 0
+        var pages = 0
+    }
+
     let totalRead: Int
     let readThisYear: Int
     /// Oldest year first, with empty years in between filled in as 0.
@@ -79,6 +96,8 @@ struct ReadingStats: Equatable {
     /// books whose page count is known.
     var pagesByYear: [YearCount] = []
     var pagesThisYear = 0
+    /// Last year up to the same day, for comparing with this one.
+    var lastYearByNow = YearSoFar()
     /// Most common genres across the books read (each book's top three).
     var topGenres: [GenreCount] = []
     /// Books read more than once, most reads first.
@@ -97,6 +116,8 @@ struct ReadingStats: Equatable {
         var perYear: [Int: Int] = [:]
         var pagesPerYear: [Int: Int] = [:]
         var perMonth = Array(repeating: 0, count: 12)
+        var lastYearByNow = YearSoFar()
+        let yearAgo = calendar.date(byAdding: .year, value: -1, to: now) ?? now
 
         // Each read counts, as in Goodreads' own Reading Challenge.
         for entry in entries { for date in entry.datesRead {
@@ -104,6 +125,10 @@ struct ReadingStats: Equatable {
             perYear[year, default: 0] += 1
             if let pages = extras[entry.bookID]?.pages {
                 pagesPerYear[year, default: 0] += pages
+            }
+            if year == thisYear - 1, date <= yearAgo {
+                lastYearByNow.books += 1
+                lastYearByNow.pages += extras[entry.bookID]?.pages ?? 0
             }
             if year == thisYear {
                 perMonth[calendar.component(.month, from: date) - 1] += 1
@@ -157,6 +182,7 @@ struct ReadingStats: Equatable {
             thisYearByMonth: perMonth,
             pagesByYear: pagesByYear,
             pagesThisYear: pagesPerYear[thisYear] ?? 0,
+            lastYearByNow: lastYearByNow,
             topGenres: Array(topGenres),
             reread: entries.filter { $0.readDateTexts.count > 1 }
                 .sorted { ($0.readDateTexts.count, $1.title) > ($1.readDateTexts.count, $0.title) },
@@ -187,6 +213,7 @@ struct StatsPane: View {
                     VStack(alignment: .leading, spacing: 28) {
                         goalPart(stats)
                         figures(stats).pagePart()
+                        lastYear(stats)
                         perYear(stats).pagePart()
                         ReadingTimeCard(model: model)
                         HStack(alignment: .top, spacing: 48) {
@@ -195,6 +222,7 @@ struct StatsPane: View {
                         }
                         .pagePart()
                         pagesAndGenres(stats).pagePart()
+                        CenturiesCard(model: model, totalRead: stats.totalRead).pagePart()
                         RereadsCard(model: model, books: stats.reread)
                         AuthorsMapCard(model: model)
                         LoansCard(model: model)
@@ -290,6 +318,39 @@ struct StatsPane: View {
                 figure(String(localized: "Pages this year"), stats.pagesThisYear.formatted())
             }
         }
+    }
+
+    /// This year against last year up to the same day.
+    @ViewBuilder
+    private func lastYear(_ stats: ReadingStats) -> some View {
+        if stats.lastYearByNow.books > 0 {
+            let year = Calendar.current.component(.year, from: Date())
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Up to \(Date().formatted(.dateTime.day().month(.wide)))").heading()
+                Grid(alignment: .trailing, horizontalSpacing: 36, verticalSpacing: 8) {
+                    GridRow {
+                        Text(verbatim: "").gridColumnAlignment(.leading)
+                        Text(verbatim: String(year)).foregroundStyle(Color.rubric)
+                        Text(verbatim: String(year - 1)).foregroundStyle(.secondary)
+                    }
+                    .appFont(size: 12, design: .serif)
+                    comparison("Books", stats.readThisYear, stats.lastYearByNow.books)
+                    if stats.pagesThisYear > 0, stats.lastYearByNow.pages > 0 {
+                        comparison("Pages", stats.pagesThisYear, stats.lastYearByNow.pages)
+                    }
+                }
+            }
+            .pagePart()
+        }
+    }
+
+    private func comparison(_ title: LocalizedStringKey, _ now: Int, _ before: Int) -> some View {
+        GridRow(alignment: .firstTextBaseline) {
+            Text(title).appFont(size: 12).foregroundStyle(.secondary)
+            Text(verbatim: now.formatted()).appFont(size: 18, weight: .semibold, design: .serif)
+            Text(verbatim: before.formatted()).appFont(size: 18, design: .serif).foregroundStyle(.secondary)
+        }
+        .monospacedDigit()
     }
 
     private func figure(_ title: String, _ value: String) -> some View {

@@ -107,7 +107,8 @@ enum GoodreadsBookPage {
         await DataCache.shared.write(detail, "book-page", bookID)
         await BookExtras.save(BookExtras(pages: detail.pageCount, genres: detail.genres ?? [],
                                            rating: detail.about?.averageRating,
-                                           ratingsCount: detail.about?.ratingsCount), for: bookID)
+                                           ratingsCount: detail.about?.ratingsCount,
+                                           year: (detail.about?.firstPublished ?? detail.about?.published).map(Century.year)), for: bookID)
         return detail
     }
 

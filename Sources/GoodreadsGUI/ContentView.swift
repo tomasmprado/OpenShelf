@@ -16,6 +16,7 @@ struct ContentView: View {
                 case .friends:     FriendsPane(model: model)
                 case .stats:       StatsPane(model: model)
                 case .quotes:      NotesHub(model: model)
+                case .atHome:      AtHomePane(model: model)
                 case .shelf:       ShelfPane(model: model)
                 }
             }
@@ -108,6 +109,10 @@ struct ContentView: View {
                 AuthorPageSheet(model: model)
             case .scanBarcode:
                 BarcodeScanSheet(model: model)
+            case .scanHome:
+                BarcodeScanSheet(model: model, atHome: true)
+            case .place(let books):
+                PlaceSheet(model: model, books: books)
             case .lend(let book):
                 LendSheet(book: book, bookID: book.goodreadsID ?? book.id)
             case .captureQuote:
@@ -132,6 +137,9 @@ struct ContentView: View {
 
             NotesSidebarRow()
                 .tag(LibraryModel.Pane.quotes)
+
+            Label("At Home", systemImage: "books.vertical")
+                .tag(LibraryModel.Pane.atHome)
 
             Section("Shelves") {
                 ForEach(model.shelves) { shelf in
@@ -223,6 +231,7 @@ private struct NotesHub: View {
         Group {
             switch model.notesTab {
             case .notes:   QuotesPane(model: model)
+            case .words:   WordsPane(model: model)
             case .letters: LettersPane(model: model)
             }
         }
@@ -1056,12 +1065,16 @@ private struct ShelfPane: View {
     @AppStorage("shelfLayout") private var layout = "list"
     @State private var picking = false
     @State private var quickRating = false
+    @State private var selecting = false
+    /// The rows ticked, by `ShelfItem.id`.
+    @State private var picked: Set<String> = []
+    @State private var confirmingRemoval = false
 
     private var isReadingNow: Bool { model.currentShelf?.name == Shelf.currentlyReading.name }
     private var isWantToRead: Bool { model.currentShelf?.name == Shelf.wantToRead.name }
 
     /// The bookcase isn't offered for what you're reading now.
-    private var shownLayout: String { layout == "spines" && isReadingNow ? "list" : layout }
+    private var shownLayout: String { layout == "spines" && (isReadingNow || selecting) ? "list" : layout }
 
     /// How many of each work's volumes you've read, of those on your shelves.
     @State private var volumeCounts: [String: Volumes.Count] = [:]
@@ -1091,6 +1104,73 @@ private struct ShelfPane: View {
         volumeCounts = Volumes.counts(read: read, all: all)
     }
 
+    private var pickedEntries: [ShelfEntry] { items.filter { picked.contains($0.id) }.flatMap(\.volumes) }
+
+    /// A click opens the book, or ticks it while selecting; ⌘-click starts selecting.
+    private func click(_ item: ShelfItem) {
+        guard selecting || NSEvent.modifierFlags.contains(.command) else { return model.showBookDetail(item.volumes[0].asBook) }
+        selecting = true
+        picked.formSymmetricDifference([item.id])
+    }
+
+    private func change(_ done: @escaping (Int) -> String, _ action: @escaping (ShelfEntry) async -> Void) {
+        let entries = pickedEntries
+        Task {
+            await model.forEach(entries, done: done, action)
+            picked = []
+            if model.status?.isError != true { selecting = false }
+        }
+    }
+
+    private static func books(_ count: Int) -> String { String(localized: "\(count) books") }
+
+    /// What to do with the books ticked.
+    private var selectionBar: some View {
+        let entries = pickedEntries
+        return HStack(spacing: 12) {
+            if let batch = model.batch {
+                ProgressView(value: Double(batch.done), total: Double(batch.total)).frame(width: 140)
+                Text("\(batch.done) of \(batch.total)").appFont(size: 12).monospacedDigit().foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                Text("Selected: \(entries.count)").appFont(size: 13, design: .serif)
+                Button(picked.count < items.count ? String(localized: "Select All") : String(localized: "Select None")) {
+                    picked = picked.count < items.count ? Set(items.map(\.id)) : []
+                }
+                .textLink()
+                Spacer()
+                Group {
+                    Menu("Move to") {
+                        ForEach(model.shelves.filter { $0.name != model.currentShelf?.name }) { shelf in
+                            Button(shelf.title) {
+                                change({ "\(Self.books($0)) → \(shelf.title)" }) { await model.move($0, to: shelf) }
+                            }
+                        }
+                    }
+                    Menu("Rate") {
+                        ForEach((1...5).reversed(), id: \.self) { stars in
+                            Button("\(stars) ★ — \(StarPicker.phrase(stars))") {
+                                change({ "\(Self.books($0)) · \(stars)★" }) { await model.rate($0, stars: stars) }
+                            }
+                        }
+                    }
+                    AtHomeMenu(model: model, books: entries.map(\.asBook)) { model.activeSheet = .place(entries.map(\.asBook)) }
+                    Button("Remove…", role: .destructive) { confirmingRemoval = true }
+                }
+                .fixedSize()
+                .disabled(entries.isEmpty)
+                Button("Done") { selecting = false }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .confirmationDialog("Remove \(Self.books(entries.count)) from \(model.currentShelf?.title ?? "")?", isPresented: $confirmingRemoval) {
+            Button("Remove from Shelf", role: .destructive) {
+                let shelf = model.currentShelf?.title ?? ""
+                change({ String(localized: "Removed from \(shelf): \(Self.books($0))") }) { await model.remove($0) }
+            }
+        }
+    }
+
     /// A work in volumes gets each volume's actions in its own submenu.
     @ViewBuilder
     private func itemActions(_ item: ShelfItem) -> some View {
@@ -1117,9 +1197,7 @@ private struct ShelfPane: View {
                               spacing: 28) {
                         ForEach(items) { item in
                             CoverTile(entry: item.entry, isBusy: item.volumes.contains { model.busyBookID == $0.bookID },
-                                      badge: badge(item)) {
-                                model.showBookDetail(item.volumes[0].asBook)
-                            }
+                                      badge: badge(item), picked: selecting ? picked.contains(item.id) : nil) { click(item) }
                             .contextMenu { itemActions(item) }
                             .draggable(LibraryModel.dragPrefix + item.entry.id) {
                                 Label(item.entry.title, systemImage: "book.closed").padding(6)
@@ -1138,8 +1216,9 @@ private struct ShelfPane: View {
                             detail: detailLine(item.entry),
                             stars: item.entry.rating,
                             isBusy: item.volumes.contains { model.busyBookID == $0.bookID },
-                            onOpen: { model.showBookDetail(item.volumes[0].asBook) },
-                            badge: badge(item)
+                            onOpen: { click(item) },
+                            badge: badge(item),
+                            picked: selecting ? picked.contains(item.id) : nil
                         ) {
                             itemActions(item)
                         }
@@ -1151,6 +1230,10 @@ private struct ShelfPane: View {
                     .onMove(perform: model.canReorder ? { model.moveInQueue(from: $0, to: $1) } : nil)
                 }
                 .listStyle(.inset)
+            }
+            if selecting {
+                Divider()
+                selectionBar
             }
             if model.sortOrder == .myOrder && !model.canReorder && !model.visibleEntries.isEmpty {
                 Divider()
@@ -1167,6 +1250,8 @@ private struct ShelfPane: View {
             ImageMemoryCache.shared.prefetch(model.visibleEntries.prefix(40).compactMap(\.coverURL))
         }
         .task(id: model.shelfEntries) { countVolumes() }
+        .onChange(of: selecting) { if !$0 { picked = [] } }
+        .onChange(of: model.selection) { _ in selecting = false }
         .toolbar { toolbarContent }
         .sheet(isPresented: $picking) { PickForMeSheet(model: model, candidates: model.visibleEntries) }
         .sheet(isPresented: $quickRating) {
@@ -1198,6 +1283,10 @@ private struct ShelfPane: View {
             .help("Show as a list, as covers or as spines on a bookcase")
 
             filterMenu
+
+            Toggle(isOn: $selecting) { Label("Select", systemImage: "checkmark.circle") }
+                .help("Select several books to move, rate or remove (or ⌘-click one)")
+                .disabled(model.visibleEntries.isEmpty || model.batch != nil)
 
             Menu {
                 Picker("Sort", selection: $model.sortOrder) {
@@ -1322,6 +1411,12 @@ private struct ShelfPane: View {
             bits.append(String(localized: "\(offer.price.formatted) at \(offer.store)"))
         }
         if let loan = model.loans[entry.bookID] { bits.append(String(localized: "lent to \(loan.person)")) }
+        if isWantToRead, let copy = model.ownedCopy(of: entry) {
+            bits.append(copy.place.isEmpty ? String(localized: "you have it at home") : String(localized: "you have it at home (\(copy.place))"))
+        }
+        if model.sortOrder == .myOrder, let date = model.queueDates[entry.bookID] {
+            bits.append(String(localized: "done around \(LibraryModel.shortDate(date))"))
+        }
         return bits.isEmpty ? nil : bits.joined(separator: " · ")
     }
 
@@ -1379,6 +1474,7 @@ private struct ShelfPane: View {
         } else {
             Button("Lend…") { model.activeSheet = .lend(entry.asBook) }
         }
+        AtHomeMenu(model: model, books: [entry.asBook]) { model.activeSheet = .place([entry.asBook]) }
         if isWantToRead, let offer = model.offers[entry.bookID] {
             Button("Open at \(offer.store)") { NSWorkspace.shared.open(offer.price.url) }
         }
@@ -1407,6 +1503,8 @@ private struct CoverTile: View {
     let entry: ShelfEntry
     let isBusy: Bool
     var badge: String? = nil
+    /// Ticked or not, while selecting; nil otherwise.
+    var picked: Bool? = nil
     let open: () -> Void
 
     var body: some View {
@@ -1414,6 +1512,10 @@ private struct CoverTile: View {
             Button(action: open) {
                 BookCover(url: entry.coverURL, title: entry.title, author: entry.author, width: 112)
                     .overlay { if isBusy { ProgressView().controlSize(.small) } }
+                    .overlay(alignment: .bottomTrailing) {
+                        if let picked { PickMark(picked: picked).padding(6).background(Circle().fill(.background).padding(5)) }
+                    }
+                    .opacity(picked == false ? 0.6 : 1)
                     .overlay(alignment: .topTrailing) {
                         if let badge {
                             Text(badge)
@@ -1469,6 +1571,18 @@ struct EmptyPane: View {
     }
 }
 
+/// The tick on a book while selecting several.
+private struct PickMark: View {
+    let picked: Bool
+
+    var body: some View {
+        Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+            .appFont(size: 16)
+            .foregroundStyle(picked ? Color.rubric : Color.secondary)
+            .accessibilityLabel(picked ? Text("Selected") : Text("Not selected"))
+    }
+}
+
 private struct BookRow<Actions: View>: View {
     let title: String
     let author: String
@@ -1480,11 +1594,14 @@ private struct BookRow<Actions: View>: View {
     var onOpen: (() -> Void)? = nil
     /// Shown on the right, e.g. "1/2" for a work's volumes.
     var badge: String? = nil
+    /// Ticked or not, while selecting; nil otherwise.
+    var picked: Bool? = nil
     @ViewBuilder let actions: () -> Actions
     @State private var isHovered = false
 
     var body: some View {
         HStack(spacing: 14) {
+            if let picked { PickMark(picked: picked) }
             BookCover(url: cover, title: title, author: author, width: 36)
 
             VStack(alignment: .leading, spacing: 2) {

@@ -411,7 +411,8 @@ private struct NextPart: View {
                 row(volume.entry.asBook, String(localized: "Next volume · \(volume.read)/\(volume.total) read"))
             }
             if let next = model.upNext {
-                row(next.asBook, String(localized: "Up next on Want to Read"))
+                row(next.asBook, model.queueDates[next.bookID].map { String(localized: "Done around \(LibraryModel.shortDate($0))") }
+                    ?? String(localized: "Up next on Want to Read"))
             }
             // Two at most, so Home still fits the window.
             if let suggestion = model.suggestions.first, model.nextVolume == nil || model.upNext == nil {

@@ -32,7 +32,7 @@ struct ShelfFilters: Equatable {
 
     /// Ready-made views, most useful on Want to Read.
     enum SmartList: String, CaseIterable, Identifiable {
-        case none, short, highlyRated, waitingLongest, favouriteAuthors, cheap
+        case none, short, highlyRated, waitingLongest, favouriteAuthors, cheap, atHome
         var id: String { rawValue }
 
         var title: String {
@@ -43,6 +43,7 @@ struct ShelfFilters: Equatable {
             case .waitingLongest:   return String(localized: "Waiting the longest")
             case .favouriteAuthors: return String(localized: "By authors you love")
             case .cheap:            return String(localized: "Under \(PriceWatch.cheapLimit)")
+            case .atHome:           return String(localized: "Books you have at home")
             }
         }
 
@@ -63,6 +64,7 @@ struct ShelfFilters: Equatable {
     func matches(_ entry: ShelfEntry, extras: [String: BookExtras],
                  favouriteAuthors: Set<String> = [],
                  prices: [String: PriceWatch.Offer] = [:],
+                 isAtHome: Bool = false,
                  calendar: Calendar = .current) -> Bool {
         switch smart {
         case .none, .waitingLongest:
@@ -75,6 +77,8 @@ struct ShelfFilters: Equatable {
             guard favouriteAuthors.contains(Self.authorKey(entry.author)) else { return false }
         case .cheap:
             guard let price = prices[entry.bookID]?.price, price.amount < PriceWatch.cheapAmount else { return false }
+        case .atHome:
+            guard isAtHome else { return false }
         }
         guard rating.matches(entry.rating) else { return false }
         if let year {
@@ -101,7 +105,7 @@ struct ShelfFilters: Equatable {
             return entries.sorted { (extras[$0.bookID]?.pages ?? .max) < (extras[$1.bookID]?.pages ?? .max) }
         case .cheap:
             return PriceWatch.cheapestFirst(entries, prices)
-        case .none, .favouriteAuthors:
+        case .none, .favouriteAuthors, .atHome:
             return nil
         }
     }

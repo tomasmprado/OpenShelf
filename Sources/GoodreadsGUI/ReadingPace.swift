@@ -79,6 +79,39 @@ enum ReadingPace {
     }
 }
 
+/// When you'd finish the books to come, read one after another at the pace of
+/// the last twelve months.
+enum ReadingForecast {
+    struct Pace: Equatable {
+        let pagesPerDay: Double
+        /// For books whose length isn't known.
+        let usualPages: Double
+    }
+
+    /// Nil with fewer than three finished books of known length to go by.
+    static func pace(read: [ShelfEntry], pages: [String: Int], now: Date = Date()) -> Pace? {
+        let since = now.addingTimeInterval(-365 * 86400)
+        let recent = read.flatMap { entry in entry.datesRead.filter { $0 > since && $0 <= now }.compactMap { _ in pages[entry.bookID] } }
+        guard recent.count >= 3 else { return nil }
+        let total = Double(recent.reduce(0, +))
+        return Pace(pagesPerDay: total / 365, usualPages: total / Double(recent.count))
+    }
+
+    /// The day each of `queue` would be done, after what's left of the ones
+    /// being read now.
+    static func dates(reading: [ShelfEntry], queue: [ShelfEntry], pages: [String: Int], pace: Pace, now: Date = Date()) -> [String: Date] {
+        var ahead = reading.reduce(0.0) { sum, entry in
+            sum + (pages[entry.bookID].map(Double.init) ?? pace.usualPages) * Double(100 - min(100, max(0, entry.progress ?? 0))) / 100
+        }
+        var dates: [String: Date] = [:]
+        for entry in queue where dates[entry.bookID] == nil {
+            ahead += pages[entry.bookID].map(Double.init) ?? pace.usualPages
+            dates[entry.bookID] = now.addingTimeInterval(ahead / pace.pagesPerDay * 86400)
+        }
+        return dates
+    }
+}
+
 /// "Finish by" dates you set for books you're reading, and how many pages
 /// a day that takes from where you are.
 enum FinishPlans {

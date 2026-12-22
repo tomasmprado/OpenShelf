@@ -34,8 +34,29 @@ added in that diff, meaning `v1.0.0` predates all of it.
 - **Assistants (MCP)**: `reading_stats`, and — only if you allow it in
   Settings → Assistants — `search_notes` for your notes, quotes and reviews.
 
+- **Pages and themes on quotes**: give a quote its page and what it's about,
+  filter Notes by theme, and copy it with its reference. A photographed page's
+  number is read too. They go into Markdown (as tags) and to assistants.
+- **Your quotes as a small book**: the ones on screen — all, or one theme —
+  as an A5 PDF with a cloth cover, to print or give away (Notes → Export).
+- **At Home**: the paper books you have and which shelf they're on. Scan their
+  barcodes one after another, or use At Home in a book's menu. Want to Read
+  says when you already have a book, in any edition.
+- **Words**, in Notes: a word you met, the sentence it was in and its meaning,
+  filled in from your Mac's own dictionaries.
+- **When They Were Written**, in Stats: a shelf for each century.
+- **When you'd finish what's next**: with Want to Read in your own order, each
+  book gets a date at your pace of the last twelve months, and the outlines on
+  the year's shelf get the names of the books to come.
+- **Select several books** (or ⌘-click) to move, rate, place at home or remove
+  together, with one Undo.
+- **Go menu**: ⌘1 to ⌘6 for the panes, ⌘R to reload.
+- Stats compares this year with last year up to the same day.
+
 ### Changed
 
+- **Reviews** have room to write in, open with the review you've posted so you
+  can edit it, and keep a draft until Goodreads has it.
 - **A new look, closer to a book than to a dashboard.** Titles, headings,
   figures and quotes are set in New York, the Mac's own serif; content sits on
   the page, separated by space and thin lines, and glass is left to the
@@ -55,6 +76,11 @@ added in that diff, meaning `v1.0.0` predates all of it.
 
 ### Fixed
 
+- Reviewing or rating a book from Book Details (or through an assistant's
+  `mark_read`) replaced the date you'd read it with today's.
+- A review that couldn't be posted was lost.
+- A barcode whose Goodreads page didn't load showed a book without a title;
+  scanning it again tries again.
 - Books with more than one read date, or one plus "not set", were missing
   from every per-year number.
 - Apple Books price alerts could be about a study guide with the book's title;

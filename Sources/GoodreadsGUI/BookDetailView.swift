@@ -32,8 +32,14 @@ struct BookDetailView: View {
     @State private var reviewsError: String?
 
     @State private var rating = 0
+    /// The rating Goodreads has.
+    @State private var savedRating = 0
     @State private var reviewText = ""
     @State private var isPosting = false
+    @State private var postError: String?
+    @State private var quoteDetails: [String: QuoteDetail] = [:]
+    @State private var newPage = ""
+    @State private var editingQuote: Int?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -68,7 +74,10 @@ struct BookDetailView: View {
                     friendsSection
                     if let id = goodreadsID ?? (resolveError != nil ? book.id : nil) {
                         BookFileSection(bookID: id, title: book.title, author: authorName)
-                        LoanSection(book: book, bookID: id, model: model)
+                        HStack(spacing: 24) {
+                            AtHomeSection(book: book, bookID: id, model: model)
+                            LoanSection(book: book, bookID: id, model: model)
+                        }
                     }
                     Divider()
                     composeBox
@@ -89,7 +98,9 @@ struct BookDetailView: View {
             note = await BookNotes.note(for: noteKey)
             savedNote = note
             noteLoaded = true
-            myReview = await MyReviews.all()[noteKey] ?? ""
+            quoteDetails = await QuoteDetail.store.all()
+            savedRating = ShelfCache.entry(bookID: noteKey)?.rating ?? 0
+            if rating == 0 { rating = savedRating }
         }
         .task(id: note) {
             // Saved a moment after typing stops.
@@ -330,8 +341,17 @@ struct BookDetailView: View {
 
             ForEach(Array(note.quotes.enumerated()), id: \.offset) { index, quote in
                 HStack(alignment: .top, spacing: 6) {
-                    QuoteText(text: quote, size: 14)
+                    VStack(alignment: .leading, spacing: 3) {
+                        QuoteText(text: quote, size: 14)
+                        if let caption = detail(of: quote).caption {
+                            Text(caption).appFont(size: 11).foregroundStyle(.secondary).padding(.leading, 11)
+                        }
+                    }
                     Spacer()
+                    Button { editingQuote = index } label: { Image(systemName: "pencil") }
+                        .buttonStyle(.borderless)
+                        .help("Page and Themes…")
+                        .accessibilityLabel(Text("Page and Themes…"))
                     Button {
                         note.quotes.remove(at: index)
                     } label: {
@@ -347,6 +367,10 @@ struct BookDetailView: View {
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...3)
                     .onSubmit(addQuote)
+                TextField("Page", text: $newPage)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 60)
+                    .onSubmit(addQuote)
                 Button("Add", action: addQuote)
                     .disabled(newQuote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !noteLoaded)
                 Button { photographing = true } label: { Image(systemName: "text.viewfinder") }
@@ -355,7 +379,20 @@ struct BookDetailView: View {
                     .accessibilityLabel(Text("Photograph a Quote…"))
             }
             .sheet(isPresented: $photographing) {
-                QuoteCaptureSheet(model: model, bookTitle: book.title) { note.quotes.append($0) }
+                QuoteCaptureSheet(model: model, bookTitle: book.title) { quote, detail in
+                    note.quotes.append(quote)
+                    setDetail(detail, for: quote)
+                }
+            }
+            .sheet(isPresented: Binding(get: { editingQuote != nil }, set: { if !$0 { editingQuote = nil } })) {
+                if let index = editingQuote, note.quotes.indices.contains(index) {
+                    let old = note.quotes[index]
+                    EditQuoteSheet(text: old, detail: detail(of: old)) { text, detail in
+                        guard note.quotes.indices.contains(index), note.quotes[index] == old else { return }
+                        note.quotes[index] = text
+                        setDetail(detail, for: text, replacing: old)
+                    }
+                }
             }
         }
     }
@@ -364,33 +401,41 @@ struct BookDetailView: View {
         let quote = newQuote.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !quote.isEmpty, noteLoaded else { return }
         note.quotes.append(quote)
+        setDetail(QuoteDetail(page: newPage.trimmingCharacters(in: .whitespaces)), for: quote)
         newQuote = ""
+        newPage = ""
+    }
+
+    private func detail(of quote: String) -> QuoteDetail {
+        noteKey.flatMap { quoteDetails[QuoteDetail.key(quote, in: $0)] } ?? QuoteDetail()
+    }
+
+    private func setDetail(_ detail: QuoteDetail, for quote: String, replacing old: String? = nil) {
+        guard let noteKey else { return }
+        quoteDetails[QuoteDetail.key(quote, in: noteKey)] = detail
+        Task { await QuoteDetail.save(detail, for: quote, replacing: old, in: noteKey) }
     }
 
     // MARK: - Compose
 
     private var composeBox: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !myReview.isEmpty {
-                Text("My Review").heading()
-                ExpandableText(text: myReview)
-                    .padding(.bottom, 6)
-            }
-            Text("Your rating").heading()
+            Text("My Review").heading()
 
             StarPicker(rating: $rating)
 
-            TextField("Review (optional)", text: $reviewText, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(3...6)
+            ReviewEditor(bookID: goodreadsID, text: $reviewText, posted: $myReview)
 
             HStack {
+                if let postError {
+                    Text(postError).appFont(size: 11).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer()
                 if isPosting {
                     ProgressView().controlSize(.small)
                 } else {
-                    Button("Post") { Task { await post() } }
-                        .disabled(rating == 0 || goodreadsID == nil)
+                    Button(myReview.isEmpty ? String(localized: "Post") : String(localized: "Update Review")) { Task { await post() } }
+                        .disabled(goodreadsID == nil || (rating == savedRating && ReviewEditor.note(reviewText, posted: myReview).isEmpty))
                 }
             }
         }
@@ -401,10 +446,15 @@ struct BookDetailView: View {
         isPosting = true
         defer { isPosting = false }
 
-        await model.finish(bookID: goodreadsID, title: book.title,
-                           rating: rating, dateRead: Date(), note: reviewText)
+        await model.finish(bookID: goodreadsID, title: book.title, rating: rating > 0 ? rating : nil,
+                           dateRead: ShelfEntry.finishDate(of: goodreadsID, read: ShelfCache.read(.read)?.entries ?? []),
+                           note: ReviewEditor.note(reviewText, posted: myReview))
+        // What you wrote stays in the box, as a draft, when it didn't go through.
+        postError = model.status.flatMap { $0.isError ? $0.text : nil }
+        guard postError == nil else { return }
+        savedRating = rating
         myReview = await MyReviews.all()[goodreadsID] ?? ""
-        reviewText = ""
+        reviewText = myReview
         await loadReviews(bookID: goodreadsID)
     }
 

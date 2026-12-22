@@ -30,7 +30,12 @@ enum MarkdownExport {
         if !book.quotes.isEmpty {
             lines += ["## " + String(localized: "Quotes"), ""]
             for quote in book.quotes {
-                lines += quote.text.components(separatedBy: .newlines).map { "> \($0)" } + [""]
+                lines += quote.text.components(separatedBy: .newlines).map { "> \($0)" }
+                // Obsidian's tags can't have spaces.
+                let tags = quote.detail.themes.map { "#" + $0.split(whereSeparator: \.isWhitespace).joined(separator: "-") }
+                let source = ([quote.detail.pageLabel].compactMap { $0 } + tags).joined(separator: " ")
+                if !source.isEmpty { lines += [">", "> — \(source)"] }
+                lines.append("")
             }
         }
         if !item.review.isEmpty { lines += ["## " + String(localized: "My Review"), "", item.review, ""] }

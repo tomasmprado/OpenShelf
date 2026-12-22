@@ -37,6 +37,14 @@ extension ShelfEntry {
     }
 }
 
+extension ShelfEntry {
+    /// The finish date to send with a review or rating: today, unless the book
+    /// is on Read already. Goodreads would replace the day you did finish it.
+    static func finishDate(of bookID: String, read: [ShelfEntry], now: Date = Date()) -> Date? {
+        read.contains { $0.bookID == bookID } ? nil : now
+    }
+}
+
 /// Dates of earlier reads, kept here because finishing a book again may
 /// replace the date Goodreads had.
 enum EarlierReads {
