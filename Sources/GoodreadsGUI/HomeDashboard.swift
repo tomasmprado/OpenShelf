@@ -37,8 +37,7 @@ struct WeekSummary: Equatable {
 
         let month = calendar.dateComponents([.year, .month], from: now)
         summary.finishedThisMonth = read.filter { entry in
-            guard let date = Suggestions.parseDate(entry.dateRead ?? "") else { return false }
-            return calendar.dateComponents([.year, .month], from: date) == month
+            entry.datesRead.contains { calendar.dateComponents([.year, .month], from: $0) == month }
         }.count
         return summary
     }
@@ -100,44 +99,48 @@ extension LibraryModel {
 
 // MARK: - Views
 
-/// Home: what you're reading, your goal, the race with your friends, your
-/// week and what's next — laid out to fit the window without scrolling.
+/// Home: the book you're in the middle of, the year's shelf, and below them
+/// the race with your friends, your week and what's next. Fits the window;
+/// only a small one has to scroll.
 struct HomeDashboard: View {
     @ObservedObject var model: LibraryModel
+    @ObservedObject private var prefs = Preferences.shared
 
     var body: some View {
         GeometryReader { proxy in
-            // The window's height is shared out, so nothing spills into the
-            // next card however small the window is.
-            let spacing: CGFloat = 12
-            let usable = max(320, proxy.size.height - 32 - 34 - spacing * 2)
-            let top = min(250, max(150, usable * 0.46))
-            let bottom = usable - top
-            VStack(alignment: .leading, spacing: spacing) {
-                header.frame(height: 34)
-
-                HStack(alignment: .top, spacing: 14) {
-                    ReadingStrip(model: model, height: top)
-                        .frame(maxWidth: .infinity)
-                    GoalCardSmall(read: model.readThisYear, goal: Preferences.shared.yearlyGoal)
-                        .frame(width: 170)
-                }
-                .frame(height: top)
-
-                HStack(alignment: .top, spacing: 14) {
-                    RaceCard(model: model, height: bottom)
-                        .frame(maxWidth: .infinity)
-                    VStack(spacing: 12) {
-                        WeekCard(model: model, summary: model.weekSummary)
-                            .frame(height: min(110, (bottom - 12) / 2))
-                        NextCard(model: model)
-                            .frame(maxHeight: .infinity)
+            let wide = proxy.size.width >= 740
+            // What the covers and spines can have once the text has its room.
+            let spare = proxy.size.height - 460
+            let cover = min(250, max(138, spare * 0.62))
+            let spines = min(140, max(72, spare * 0.4))
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(today).appFont(size: 24, weight: .semibold, design: .serif)
+                        .accessibilityAddTraits(.isHeader)
+                    ReadingNow(model: model, height: cover, wide: wide)
+                    Divider()
+                    YearShelf(model: model, goal: prefs.yearlyGoal, height: spines)
+                    Divider()
+                    if wide {
+                        HStack(alignment: .top, spacing: 40) {
+                            race(lanes: max(4, Int((spare - cover - spines + 130) / 32)))
+                            WeekPart(model: model, summary: model.weekSummary).frame(width: 190)
+                            NextPart(model: model).frame(width: 220)
+                        }
+                    } else {
+                        race(lanes: 4)
+                        Divider()
+                        HStack(alignment: .top, spacing: 28) {
+                            WeekPart(model: model, summary: model.weekSummary)
+                            NextPart(model: model)
+                        }
                     }
-                    .frame(width: 250)
                 }
-                .frame(height: bottom)
+                .padding(.horizontal, 28)
+                .padding(.vertical, 24)
+                .frame(maxWidth: 1240)
+                .frame(maxWidth: .infinity)
             }
-            .padding(16)
         }
         .task {
             await model.loadStats()
@@ -145,93 +148,159 @@ struct HomeDashboard: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(greeting).appFont(size: 22, weight: .semibold)
-            Spacer()
-            Text(Date().formatted(.dateTime.weekday(.wide).day().month(.wide)))
-                .appFont(size: 12).foregroundStyle(.secondary)
-        }
+    private func race(lanes: Int) -> some View {
+        RacePart(model: model, lanes: lanes).frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var greeting: String {
-        let hour = Calendar.current.component(.hour, from: Date())
-        switch hour {
-        case 5..<12: return String(localized: "Good morning")
-        case 12..<20: return String(localized: "Good afternoon")
-        default: return String(localized: "Good evening")
-        }
+    private var today: String {
+        let text = Date().formatted(.dateTime.weekday(.wide).day().month(.wide))
+        return text.prefix(1).uppercased() + text.dropFirst()
     }
 }
 
-private struct GoalCardSmall: View {
-    let read: Int
-    let goal: Int
-
-    var body: some View {
-        let expected = ReadingStats.expectedByToday(goal: goal)
-        VStack(spacing: 8) {
-            Text("\(String(Calendar.current.component(.year, from: Date()))) Goal")
-                .appFont(size: 11, weight: .semibold).foregroundStyle(.secondary)
-            ZStack {
-                Circle().stroke(Color.secondary.opacity(0.18), lineWidth: 10)
-                Circle()
-                    .trim(from: 0, to: goal > 0 ? min(1, Double(read) / Double(goal)) : 0)
-                    .stroke(Color.orange, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                VStack(spacing: 0) {
-                    Text("\(read)").appFont(size: 26, weight: .bold, design: .rounded)
-                    Text("of \(goal)").appFont(size: 11).foregroundStyle(.secondary)
-                }
-            }
-            .frame(width: 110, height: 110)
-            Text(read >= goal ? String(localized: "Goal reached 🎉")
-                 : read - expected >= 0 ? String(localized: "\(read - expected) ahead of schedule")
-                 : String(localized: "\(expected - read) behind schedule"))
-                .appFont(size: 11, weight: .medium)
-                .foregroundStyle(read - expected >= 0 ? Color.green : Color.orange)
-                .multilineTextAlignment(.center)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .glassCard(cornerRadius: 14)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// The reading challenge as a race: everyone's share of their own goal, a
-/// finish line, and where an even pace would put you today.
-private struct RaceCard: View {
+/// The first book on Currently Reading, large, with where you are in it;
+/// the others in a list beside it.
+private struct ReadingNow: View {
     @ObservedObject var model: LibraryModel
-    var height: CGFloat = 300
+    let height: CGFloat
+    let wide: Bool
 
     var body: some View {
-        let runners = model.race
-        let today = dayFraction
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("The Race").appFont(size: 13, weight: .semibold)
-                Text("to this year’s goal").appFont(size: 11).foregroundStyle(.secondary)
-                Spacer()
-                Image(systemName: "flag.checkered").foregroundStyle(.secondary)
-            }
-            if runners.count == 1 {
-                Text("Friends who’ve joined this year’s Reading Challenge race here too.")
-                    .appFont(size: 11).foregroundStyle(.secondary)
-            }
-            VStack(spacing: 10) {
-                ForEach(runners.prefix(max(1, Int((height - 90) / 36)))) { runner in
-                    lane(runner, today: today)
+        if let first = model.currentlyReading.first {
+            let others = Array(model.currentlyReading.dropFirst())
+            if wide {
+                HStack(alignment: .top, spacing: 40) {
+                    lead(first).frame(maxWidth: .infinity, alignment: .leading)
+                    if !others.isEmpty { list(others).frame(width: 280, height: height) }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 20) {
+                    lead(first)
+                    if !others.isEmpty { list(others).frame(height: min(CGFloat(others.count) * 50 + 24, 180)) }
                 }
             }
-            Spacer(minLength: 0)
-            Text("Dotted line: where an even pace would be today.")
-                .appFont(size: 10).foregroundStyle(.tertiary)
+        } else {
+            Text(model.isLoadingCurrentlyReading ? String(localized: "Loading…") : String(localized: "Nothing on Currently Reading yet."))
+                .appFont(size: 16, design: .serif).foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: height)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .clipped()
-        .glassCard(cornerRadius: 14)
+    }
+
+    private func lead(_ entry: ShelfEntry) -> some View {
+        let pages = model.pages(for: entry)
+        return HStack(alignment: .top, spacing: 24) {
+            Button { model.showBookDetail(entry.asBook) } label: {
+                BookCover(url: entry.coverURL, title: entry.title, author: entry.author, width: height / 1.5)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Details for \(entry.title)"))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(entry.title).appFont(size: 26, weight: .semibold, design: .serif)
+                    .lineLimit(3).minimumScaleFactor(0.75)
+                Text(entry.author).appFont(size: 14).foregroundStyle(.secondary).lineLimit(1).padding(.top, 4)
+                Spacer(minLength: 8)
+                ProgressLine(percent: entry.progress ?? 0).frame(maxWidth: 380)
+                Text(position(entry, pages))
+                    .appFont(size: 12).monospacedDigit().padding(.top, 8)
+                if let note = ahead(entry, pages) {
+                    Text(note).appFont(size: 12).foregroundStyle(.secondary).padding(.top, 2)
+                }
+                HStack(spacing: 12) {
+                    Button("Update Progress…") { model.activeSheet = .progress(entry) }.glassButton()
+                    if let friends = friendsText(model.friendsReading(entry.bookID)) {
+                        Text(friends).appFont(size: 11).foregroundStyle(.secondary).lineLimit(1)
+                            .help(model.friendsReading(entry.bookID).map(\.name).joined(separator: ", "))
+                    }
+                }
+                .padding(.top, 10)
+            }
+            .frame(height: height, alignment: .topLeading)
+        }
+        .contextMenu { actions(entry) }
+    }
+
+    private func list(_ entries: [ShelfEntry]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Also Reading").heading(13)
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(entries) { entry in
+                        HStack(spacing: 12) {
+                            BookCover(url: entry.coverURL, title: entry.title, author: entry.author, width: 27)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.title).appFont(size: 13, weight: .medium, design: .serif).lineLimit(1)
+                                Text(entry.author).appFont(size: 11).foregroundStyle(.secondary).lineLimit(1)
+                                ProgressLine(percent: entry.progress ?? 0).padding(.top, 3)
+                            }
+                            Button { model.activeSheet = .progress(entry) } label: {
+                                Text(verbatim: "\(entry.progress ?? 0)%").appFont(size: 11).monospacedDigit()
+                                    .frame(width: 34, alignment: .trailing)
+                            }
+                            .textLink()
+                            .help("Update Progress…")
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { model.showBookDetail(entry.asBook) }
+                        .accessibilityAction(named: Text("View Details")) { model.showBookDetail(entry.asBook) }
+                        .contextMenu { actions(entry) }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func actions(_ entry: ShelfEntry) -> some View {
+        Button("Update Progress…") { model.activeSheet = .progress(entry) }
+        Button("Mark Read & Rate…") { model.activeSheet = .finish(entry) }
+        Button("Stop Reading…") { model.activeSheet = .abandon(entry) }
+        Divider()
+        Button("View Details…") { model.showBookDetail(entry.asBook) }
+    }
+
+    private func position(_ entry: ShelfEntry, _ pages: ReadingPace.Pages?) -> String {
+        guard let progress = entry.progress else { return String(localized: "No progress yet") }
+        return pages.map { String(localized: "\(progress)% · p. \($0.page) of \($0.total)") } ?? "\(progress)%"
+    }
+
+    /// What's left: the pages a day a plan needs, or your pace and when that ends.
+    private func ahead(_ entry: ShelfEntry, _ pages: ReadingPace.Pages?) -> String? {
+        if let pages, let plan = FinishPlans.date(for: entry.bookID),
+           let needed = FinishPlans.pagesPerDay(left: pages.left, by: plan) {
+            return String(localized: "\(needed) a day to finish by \(LibraryModel.shortDate(plan))")
+        }
+        if let estimate = model.finishEstimate(for: entry) {
+            return String(localized: "Done around \(LibraryModel.shortDate(estimate))")
+        }
+        guard let pages, pages.left > 0 else { return nil }
+        return String(localized: "\(pages.left) pages left")
+    }
+
+    private func friendsText(_ friends: [FriendReading]) -> String? {
+        guard let first = friends.first?.name.split(separator: " ").first.map(String.init) else { return nil }
+        return friends.count == 1 ? String(localized: "\(first) is reading it too")
+            : String(localized: "\(first) and \(friends.count - 1) more are reading it too")
+    }
+}
+
+/// The reading challenge as a race: everyone's share of their own goal, and
+/// where an even pace would put you today.
+private struct RacePart: View {
+    @ObservedObject var model: LibraryModel
+    let lanes: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("The Race").heading()
+            VStack(spacing: 10) {
+                ForEach(model.race.prefix(lanes)) { lane($0) }
+            }
+            Text(model.race.count == 1 ? String(localized: "Friends who’ve joined this year’s Reading Challenge race here too.")
+                 : String(localized: "Each towards their own goal. The mark is an even pace today."))
+                .appFont(size: 11).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     private var dayFraction: Double {
@@ -242,35 +311,35 @@ private struct RaceCard: View {
         return Double(day) / Double(days)
     }
 
-    private func lane(_ runner: RaceEntry, today: Double) -> some View {
-        HStack(spacing: 8) {
+    private func lane(_ runner: RaceEntry) -> some View {
+        HStack(spacing: 12) {
             Text(runner.name.split(separator: " ").first.map(String.init) ?? runner.name)
-                .appFont(size: 11, weight: runner.isMe ? .semibold : .regular)
-                .frame(width: 64, alignment: .leading)
+                .appFont(size: 12, weight: runner.isMe ? .semibold : .regular)
+                .frame(width: 60, alignment: .leading)
                 .lineLimit(1)
             GeometryReader { proxy in
-                let width = proxy.size.width - 26
+                let width = proxy.size.width - 20
                 ZStack(alignment: .leading) {
-                    Capsule().fill(Color.secondary.opacity(0.12)).frame(height: 6).offset(y: 0)
-                    Capsule().fill(runner.isMe ? Color.orange : Color.accentColor.opacity(0.7))
-                        .frame(width: max(6, width * runner.fraction + 13), height: 6)
-                    // Where an even pace would be.
-                    Path { path in
-                        path.move(to: CGPoint(x: 13 + width * today, y: 2))
-                        path.addLine(to: CGPoint(x: 13 + width * today, y: 24))
+                    Rectangle().fill(Color.primary.opacity(0.14)).frame(height: 1)
+                    Rectangle().fill(runner.isMe ? Color.rubric : Color.primary.opacity(0.45))
+                        .frame(width: width * runner.fraction + 10, height: 2)
+                    Rectangle().fill(Color.primary.opacity(0.35)).frame(width: 1, height: 9)
+                        .offset(x: 10 + width * dayFraction)
+                    Group {
+                        if runner.isMe {
+                            Circle().fill(Color.rubric).frame(width: 10, height: 10).frame(width: 20)
+                        } else {
+                            Avatar(url: runner.avatarURL, name: runner.name, size: 20)
+                        }
                     }
-                    .stroke(Color.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [2, 2]))
-                    avatar(runner)
-                        .offset(x: width * runner.fraction)
-                        .animation(.spring(response: 0.8, dampingFraction: 0.8), value: runner.fraction)
-                    Rectangle().fill(Color.primary.opacity(0.6)).frame(width: 2, height: 22)
-                        .offset(x: width + 12)
+                    .offset(x: width * runner.fraction)
+                    .animation(.easeOut(duration: 0.5), value: runner.fraction)
                 }
-                .frame(height: 26)
+                .frame(height: 20)
             }
-            .frame(height: 26)
-            Text("\(runner.read)/\(runner.goal)")
-                .appFont(size: 10).foregroundStyle(.secondary)
+            .frame(height: 20)
+            Text(verbatim: "\(runner.read)/\(runner.goal)")
+                .appFont(size: 11).monospacedDigit().foregroundStyle(.secondary)
                 .frame(width: 44, alignment: .trailing)
         }
         .contentShape(Rectangle())
@@ -280,31 +349,9 @@ private struct RaceCard: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("\(runner.name): \(runner.read) of \(runner.goal) books"))
     }
-
-    @ViewBuilder
-    private func avatar(_ runner: RaceEntry) -> some View {
-        if runner.isMe {
-            Image(systemName: "figure.run")
-                .appFont(size: 13, weight: .bold)
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(Circle().fill(Color.orange))
-        } else {
-            CachedAsyncImage(url: runner.avatarURL) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Circle().fill(Color.secondary.opacity(0.3))
-                }
-            }
-            .frame(width: 26, height: 26)
-            .clipShape(Circle())
-            .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 2))
-        }
-    }
 }
 
-private struct WeekCard: View {
+private struct WeekPart: View {
     @ObservedObject var model: LibraryModel
     @ObservedObject private var prefs = Preferences.shared
     let summary: WeekSummary
@@ -312,34 +359,27 @@ private struct WeekCard: View {
     var body: some View {
         let streak = model.readingStreak
         let current = streak?.current() ?? 0
-        let atRisk = streak?.atRisk() ?? false
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Your Week").appFont(size: 13, weight: .semibold)
-                Spacer()
-                if !(streak?.readToday() ?? false) {
-                    Button { Task { await model.markReadToday() } } label: {
-                        Label("I read today", systemImage: "checkmark")
-                            .appFont(size: 10, weight: .medium)
-                    }
-                    .controlSize(.mini)
+        let days = streak?.daysThisWeek() ?? 0
+        let goal = prefs.weeklyReadingDays
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Your Week").heading()
+            VStack(spacing: 8) {
+                row(current == 1 ? String(localized: "day in a row") : String(localized: "days in a row"), "\(current)")
+                    .help(streak?.atRisk() ?? false ? String(localized: "Read today to keep it going")
+                                                    : String(localized: "Longest: \(streak?.longest ?? 0) days"))
+                row(days >= goal ? String(localized: "week’s goal met") : String(localized: "days this week"), "\(days)/\(goal)")
+                    .help("Right-click to change the weekly goal")
+                row(String(localized: "pages"), "\(summary.pages)")
+            }
+            if !(streak?.readToday() ?? false) {
+                Button("I read today") { Task { await model.markReadToday() } }
+                    .controlSize(.small)
                     .glassButton()
                     .help("Count today as a reading day, for reading the app didn’t see")
-                }
-            }
-            HStack(spacing: 10) {
-                stat("\(current)", current == 1 ? String(localized: "day in a row") : String(localized: "days in a row"),
-                     atRisk ? "flame" : "flame.fill", tint: current > 0 ? .orange : .secondary)
-                    .help(atRisk ? String(localized: "Read today to keep it going")
-                                 : String(localized: "Longest: \(streak?.longest ?? 0) days"))
-                weekGoal(streak?.daysThisWeek() ?? 0)
-                stat("\(summary.pages)", String(localized: "pages"), "book.pages", tint: .orange)
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .clipped()
-        .glassCard(cornerRadius: 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .contextMenu {
             Picker("Weekly goal", selection: $prefs.weeklyReadingDays) {
                 ForEach(1...7, id: \.self) { days in
@@ -350,164 +390,55 @@ private struct WeekCard: View {
         .task { if model.readingLog.isEmpty { model.readingLog = await ReadingLog.all() } }
     }
 
-    /// "3/5" days read this week, as a small ring.
-    private func weekGoal(_ days: Int) -> some View {
-        let goal = prefs.weeklyReadingDays
-        return VStack(alignment: .leading, spacing: 2) {
-            ZStack {
-                Circle().stroke(Color.orange.opacity(0.2), lineWidth: 2.5)
-                Circle().trim(from: 0, to: min(1, CGFloat(days) / CGFloat(max(goal, 1))))
-                    .stroke(Color.orange, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-            }
-            .frame(width: 11, height: 11)
-            Text("\(days)/\(goal)").appFont(size: 18, weight: .bold, design: .rounded)
-            Text(days >= goal ? String(localized: "week’s goal met") : String(localized: "days this week"))
-                .appFont(size: 9).foregroundStyle(.secondary).lineLimit(2)
+    private func row(_ label: String, _ value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).appFont(size: 12).foregroundStyle(.secondary)
+            Spacer()
+            Text(verbatim: value).appFont(size: 15, weight: .medium, design: .serif).monospacedDigit()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .help("Right-click to change the weekly goal")
-    }
-
-    private func stat(_ value: String, _ label: String, _ symbol: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Image(systemName: symbol).appFont(size: 11).foregroundStyle(tint)
-            Text(value).appFont(size: 18, weight: .bold, design: .rounded)
-            Text(label).appFont(size: 9).foregroundStyle(.secondary).lineLimit(2)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
 
-private struct NextCard: View {
+private struct NextPart: View {
     @ObservedObject var model: LibraryModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Next").appFont(size: 13, weight: .semibold)
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Next").heading()
             if let volume = model.nextVolume, volume.entry.id != model.upNext?.id {
-                row(title: volume.entry.title, author: volume.entry.author, cover: volume.entry.coverURL,
-                    label: String(localized: "Next volume · \(volume.read)/\(volume.total) read")) {
-                    model.showBookDetail(volume.entry.asBook)
-                }
+                row(volume.entry.asBook, String(localized: "Next volume · \(volume.read)/\(volume.total) read"))
             }
             if let next = model.upNext {
-                row(title: next.title, author: next.author, cover: next.coverURL,
-                    label: String(localized: "Up next on Want to Read")) { model.showBookDetail(next.asBook) }
+                row(next.asBook, model.queueDates[next.bookID].map { String(localized: "Done around \(LibraryModel.shortDate($0))") }
+                    ?? String(localized: "Up next on Want to Read"))
             }
             // Two at most, so Home still fits the window.
             if let suggestion = model.suggestions.first, model.nextVolume == nil || model.upNext == nil {
-                row(title: suggestion.book.title, author: suggestion.book.author, cover: suggestion.book.coverURL,
-                    label: String(localized: "Suggested for you")) { model.showBookDetail(suggestion.book) }
+                row(suggestion.book, String(localized: "Suggested for you"))
             }
             if model.upNext == nil && model.nextVolume == nil && model.suggestions.isEmpty {
-                Text("Put Want to Read in your order, or open Suggestions.").appFont(size: 11).foregroundStyle(.secondary)
+                Text("Put Want to Read in your order, or open Suggestions.").appFont(size: 12).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .clipped()
-        .glassCard(cornerRadius: 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func row(title: String, author: String, cover: URL?, label: String, open: @escaping () -> Void) -> some View {
-        Button(action: open) {
-            HStack(spacing: 8) {
-                CachedAsyncImage(url: cover) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15))
-                    }
-                }
-                .frame(width: 28, height: 42)
-                .clipShape(RoundedRectangle(cornerRadius: 3))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(label).appFont(size: 9).foregroundStyle(.secondary)
-                    Text(title).appFont(size: 11, weight: .medium).foregroundStyle(.primary).lineLimit(1)
-                    Text(author).appFont(size: 10).foregroundStyle(.secondary).lineLimit(1)
+    private func row(_ book: Book, _ label: String) -> some View {
+        Button { model.showBookDetail(book) } label: {
+            HStack(spacing: 12) {
+                BookCover(url: book.coverURL, title: book.title, author: book.author, width: 34)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(book.title).appFont(size: 13, weight: .medium, design: .serif).foregroundStyle(.primary).lineLimit(2)
+                    Text(label).appFont(size: 11).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-}
-
-
-/// Home's Currently Reading: compact cards sized to the space Home gives them.
-private struct ReadingStrip: View {
-    @ObservedObject var model: LibraryModel
-    let height: CGFloat
-
-    var body: some View {
-        // Header, padding and the text under each cover take about 95pt.
-        let coverHeight = max(60, min(130, height - 98))
-        let coverWidth = coverHeight * 2 / 3
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Currently Reading").appFont(size: 13, weight: .semibold)
-                if model.isLoadingCurrentlyReading { ProgressView().controlSize(.small) }
-            }
-            if model.currentlyReading.isEmpty {
-                Spacer()
-                Text(model.isLoadingCurrentlyReading ? String(localized: "Loading…") : String(localized: "Nothing on Currently Reading yet."))
-                    .appFont(size: 12).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity)
-                Spacer()
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 14) {
-                        ForEach(model.currentlyReading) { entry in
-                            card(entry, width: max(coverWidth, 92), coverHeight: coverHeight, coverWidth: coverWidth)
-                        }
-                    }
-                }
-            }
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .clipped()
-        .glassCard(cornerRadius: 14)
-    }
-
-    private func card(_ entry: ShelfEntry, width: CGFloat, coverHeight: CGFloat, coverWidth: CGFloat) -> some View {
-        let pages = model.pages(for: entry)
-        return VStack(alignment: .leading, spacing: 4) {
-            Button { model.showBookDetail(entry.asBook) } label: {
-                CachedAsyncImage(url: entry.coverURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        RoundedRectangle(cornerRadius: 4).fill(Color.secondary.opacity(0.15))
-                            .overlay(Image(systemName: "book.closed").foregroundStyle(.tertiary))
-                    }
-                }
-                .frame(width: coverWidth, height: coverHeight)
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-            }
-            .buttonStyle(.plain)
-            Text(entry.title).appFont(size: 11, weight: .medium).lineLimit(1)
-            ProgressView(value: Double(entry.progress ?? 0), total: 100)
-                .accessibilityLabel(Text("Progress"))
-            Text(pages.map { String(localized: "\(entry.progress ?? 0)% · p. \($0.page) of \($0.total)") }
-                 ?? (entry.progress.map { "\($0)%" } ?? String(localized: "No progress yet")))
-                .appFont(size: 9).foregroundStyle(.secondary).lineLimit(1)
-            Button("Update Progress…") { model.activeSheet = .progress(entry) }
-                .buttonStyle(.link)
-                .appFont(size: 9)
-        }
-        .frame(width: width, alignment: .leading)
-        .contextMenu {
-            Button("Update Progress…") { model.activeSheet = .progress(entry) }
-            Button("Mark Read & Rate…") { model.activeSheet = .finish(entry) }
-            Button("Stop Reading…") { model.activeSheet = .abandon(entry) }
-            Divider()
-            Button("View Details…") { model.showBookDetail(entry.asBook) }
-        }
+        .help(book.author)
     }
 }

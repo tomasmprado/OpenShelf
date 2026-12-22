@@ -26,7 +26,12 @@ step between your Macs through iCloud Drive. 3.4 added AI assistants (MCP). [Eve
 - **Friends**: what they're reading, their shelves, and how your tastes compare
 - **Stats**: yearly goal, reading time, streaks, where your authors come from,
   and Your Year in Books
-- **Notes, quotes and highlights** from Apple Books, Kobo, Calibre or Kindle
+- **Notes, quotes and highlights** from Apple Books, Kobo, Calibre or Kindle, or
+  from a photo of the page; export them to Markdown (Obsidian)
+- **Quotes with page and theme**, and as a small PDF book to print; **words**
+  you meet, with their meaning from your Mac's dictionary
+- **Prices** on Want to Read, the **books you have at home** and on which shelf,
+  and **lent books** with a reminder
 - **iCloud sync between your Macs**: notes, quotes, letters, progress,
   reading time, Discover and your bingo card
 - **Works offline**: changes wait and go to Goodreads when you're back online
@@ -45,7 +50,8 @@ your own Mac and needs a bearer token, kept in
 
 | Tools | |
 |---|---|
-| `list_shelves`, `list_shelf`, `currently_reading`, `reading_goal`, `search_library`, `search_goodreads` | read |
+| `list_shelves`, `list_shelf`, `currently_reading`, `reading_goal`, `reading_stats`, `search_library`, `search_goodreads` | read |
+| `search_notes` | read your notes, quotes and reviews; off until you allow it |
 | `add_book`, `add_to_shelf`, `remove_from_shelf`, `update_progress`, `rate_book`, `mark_read` | change your Goodreads account |
 
 More in the [guide](https://tomasmprado.github.io/OpenShelf/docs.html#assistants).
@@ -76,7 +82,8 @@ password after updates.
 ## Privacy
 
 You sign in on Goodreads' own page; the app never sees your password. Your
-notes stay on your Mac.
+notes stay on your Mac, unless you turn on iCloud sync or let an AI assistant
+read them.
 
 ---
 

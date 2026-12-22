@@ -46,6 +46,14 @@ struct AssistantsSettings: View {
 
             if prefs.mcpServer {
                 Section {
+                    Toggle("Let them read my notes, quotes and reviews", isOn: $prefs.mcpNotes)
+                } footer: {
+                    Text("An assistant that runs in the cloud sends what it reads there. Reconnect the assistant after changing this.")
+                        .appFont(size: 11)
+                        .foregroundStyle(.secondary)
+                }
+
+                Section {
                     LabeledContent("Address") {
                         Text(MCPServer.endpoint).textSelection(.enabled).monospaced()
                     }

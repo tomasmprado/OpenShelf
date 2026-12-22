@@ -84,11 +84,11 @@ struct ReadingWidgetView: View {
                 cover(book).frame(width: 40, height: 60)
                 Spacer()
                 if let percent = book.percent {
-                    Text("\(percent)%").font(.system(size: 20, weight: .bold, design: .rounded))
+                    Text("\(percent)%").font(.system(size: 20, weight: .semibold, design: .serif))
                 }
             }
             Spacer(minLength: 0)
-            Text(book.title).font(.caption.weight(.semibold)).lineLimit(2)
+            Text(book.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(2)
             progress(book)
         }
     }
@@ -97,7 +97,7 @@ struct ReadingWidgetView: View {
         HStack(spacing: 8) {
             cover(book).frame(width: 30, height: 45)
             VStack(alignment: .leading, spacing: 2) {
-                Text(book.title).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(book.title).font(.system(.callout, design: .serif).weight(.semibold)).lineLimit(1)
                 Text(detail(book)).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                 progress(book)
             }
@@ -126,9 +126,9 @@ struct ReadingWidgetView: View {
         if let file = book.coverFile,
            let image = NSImage(contentsOf: WidgetStore.folder.appendingPathComponent(file)) {
             CoverImage(image: image)
-                .clipShape(RoundedRectangle(cornerRadius: 3))
+                .clipShape(RoundedRectangle(cornerRadius: 1.5))
         } else {
-            RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.2))
+            RoundedRectangle(cornerRadius: 1.5).fill(Color.secondary.opacity(0.2))
                 .overlay(Image(systemName: "book.closed").font(.caption2).foregroundStyle(.secondary))
         }
     }
@@ -158,14 +158,14 @@ struct GoalWidgetView: View {
                         Circle().stroke(Color.primary.opacity(0.15), lineWidth: 8)
                         GoalRing(fraction: min(1, Double(goal.read) / Double(goal.goal)))
                         VStack(spacing: 0) {
-                            Text("\(goal.read)").font(.system(size: 24, weight: .bold, design: .rounded))
+                            Text("\(goal.read)").font(.system(size: 24, weight: .semibold, design: .serif))
                             Text("of \(goal.goal)").font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.horizontal, 10)
                     Text(pace(goal))
                         .font(.caption2.weight(.medium))
-                        .foregroundStyle(goal.ahead >= 0 ? Color.green : Color.orange)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                 }
@@ -182,7 +182,7 @@ struct GoalWidgetView: View {
     }
 
     private func pace(_ goal: WidgetSnapshot.Goal) -> String {
-        if goal.read >= goal.goal { return String(localized: "Goal reached 🎉") }
+        if goal.read >= goal.goal { return String(localized: "Goal reached") }
         return goal.ahead >= 0 ? String(localized: "\(goal.ahead) ahead of schedule")
                                : String(localized: "\(-goal.ahead) behind schedule")
     }
@@ -209,7 +209,7 @@ struct QuoteWidgetView: View {
         Group {
             if let quote = entry.snapshot.quote(on: entry.date) {
                 VStack(alignment: .leading, spacing: 6) {
-                    Image(systemName: "quote.opening").font(.caption).foregroundStyle(.orange).widgetAccentable()
+                    Image(systemName: "quote.opening").font(.caption).foregroundStyle(Color.rubric).widgetAccentable()
                     Text(quote.text)
                         .font(.system(size: family == .systemSmall ? 12 : 14, design: .serif))
                         .lineLimit(family == .systemLarge ? 14 : family == .systemMedium ? 5 : 6)
@@ -306,17 +306,17 @@ struct StreakWidgetView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: readToday ? "flame.fill" : "flame")
                     .font(.title2)
-                    .foregroundStyle(current > 0 ? .orange : .secondary)
+                    .foregroundStyle(current > 0 ? Color.rubric : Color.secondary)
                     .widgetAccentable()
                 Text("\(current)")
-                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .font(.system(size: 34, weight: .semibold, design: .serif))
                     .minimumScaleFactor(0.6)
                 Text(current == 1 ? LocalizedStringKey("day in a row") : LocalizedStringKey("days in a row"))
                     .font(.caption2).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
                 Text(nudge(current: current, readToday: readToday))
                     .font(.caption2.weight(.medium))
-                    .foregroundStyle(readToday ? Color.secondary : Color.orange)
+                    .foregroundStyle(readToday ? Color.secondary : Color.rubric)
                     .lineLimit(2)
             }
             if family != .systemSmall {
@@ -363,6 +363,15 @@ struct GoodreadsWidgets: WidgetBundle {
     }
 }
 
+extension Color {
+    /// The app's red (see Style.swift there).
+    static let rubric = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(srgbRed: 0.83, green: 0.40, blue: 0.37, alpha: 1)
+            : NSColor(srgbRed: 0.60, green: 0.18, blue: 0.17, alpha: 1)
+    })
+}
+
 // MARK: - Glass and tinted widgets
 
 // On the macOS 26 desktop, widgets are often drawn in one colour (Liquid
@@ -396,7 +405,7 @@ struct ProgressBar: View {
             ZStack(alignment: .leading) {
                 Capsule().fill(Color.primary.opacity(0.18))
                 Capsule()
-                    .fill(renderingMode == .fullColor ? Color.orange : Color.primary)
+                    .fill(renderingMode == .fullColor ? Color.rubric : Color.primary)
                     .frame(width: max(4, proxy.size.width * min(1, max(0, fraction))))
                     .widgetAccentable()
             }
@@ -414,7 +423,7 @@ struct GoalRing: View {
     var body: some View {
         Circle()
             .trim(from: 0, to: fraction)
-            .stroke(renderingMode == .fullColor ? Color.orange : Color.primary,
+            .stroke(renderingMode == .fullColor ? Color.rubric : Color.primary,
                     style: StrokeStyle(lineWidth: 8, lineCap: .round))
             .rotationEffect(.degrees(-90))
             .widgetAccentable()

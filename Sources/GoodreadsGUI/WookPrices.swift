@@ -106,6 +106,6 @@ enum WookPrices {
         }
         guard let item else { return nil }
         return PriceWatch.Price(amount: item.price, formatted: String(format: "%.2f €", item.price).replacingOccurrences(of: ".", with: ","),
-                                currency: "EUR", url: item.url)
+                                currency: "EUR", url: item.url, checked: Date())
     }
 }

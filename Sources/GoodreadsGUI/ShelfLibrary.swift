@@ -31,6 +31,7 @@ enum ShelfLibrary {
         let dateAdded: String?
         let isbn: String?
         let isbn13: String?
+        let review: String?
     }
 
     /// Fetches page 1 to learn the page count, then the rest `pageConcurrency`
@@ -107,7 +108,10 @@ enum ShelfLibrary {
             }
         }
 
-        return ShelfTitles.apply(entries(from: rows))
+        let entries = ShelfTitles.apply(entries(from: rows))
+        guard userID == nil else { return entries }
+        await MyReviews.keep(Dictionary(rows.map { ($0.bookId, $0.review ?? "") }, uniquingKeysWith: { a, _ in a }))
+        return EarlierReads.apply(await EarlierReads.all(), to: entries)
     }
 
     /// Rows as the page script returns them → shelf entries, dropping
@@ -117,6 +121,7 @@ enum ShelfLibrary {
         var seen = Set<String>()
         return rows.compactMap { row in
             guard !row.bookId.isEmpty, seen.insert(row.bookId).inserted else { return nil }
+            let dates = ReadDates.split(row.dateRead ?? "")
             return ShelfEntry(
                 id: row.reviewId ?? row.bookId,
                 bookID: row.bookId,
@@ -125,11 +130,12 @@ enum ShelfLibrary {
                 author: row.author,
                 coverURLString: row.cover,
                 rating: row.rating,
-                dateRead: row.dateRead?.isEmpty == false ? row.dateRead : nil,
+                dateRead: dates.first,
                 dateAdded: row.dateAdded?.isEmpty == false ? row.dateAdded : nil,
                 isbn: row.isbn?.isEmpty == false ? row.isbn : nil,
                 isbn13: row.isbn13?.isEmpty == false ? row.isbn13 : nil,
-                progress: nil
+                progress: nil,
+                readDates: dates.count > 1 ? dates : nil
             )
         }
     }

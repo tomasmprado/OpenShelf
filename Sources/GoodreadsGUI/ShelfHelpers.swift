@@ -11,23 +11,13 @@ struct PickForMeSheet: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Text("Pick for Me").appFont(size: 15, weight: .semibold)
+            Text("Pick for Me").heading()
             if let pick {
-                CachedAsyncImage(url: pick.coverURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.15))
-                            .overlay(Image(systemName: "book.closed").foregroundStyle(.tertiary))
-                    }
-                }
-                .frame(width: 130, height: 196)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
-                .shadow(radius: 8, y: 4)
+                BookCover(url: pick.coverURL, title: pick.title, author: pick.author, width: 130)
                 .id(pick.id)
-                .transition(.scale.combined(with: .opacity))
+                .transition(.opacity)
                 VStack(spacing: 3) {
-                    Text(pick.title).appFont(size: 15, weight: .semibold).multilineTextAlignment(.center)
+                    Text(pick.title).heading(17).multilineTextAlignment(.center)
                     Text(pick.author).appFont(size: 12).foregroundStyle(.secondary)
                     Text(detail(pick)).appFont(size: 11).foregroundStyle(.secondary)
                 }
@@ -47,7 +37,7 @@ struct PickForMeSheet: View {
             } else {
                 Text("Nothing on this shelf to pick from.").foregroundStyle(.secondary)
             }
-            Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.link)
+            Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).textLink()
         }
         .padding(24)
         .frame(width: 380)
@@ -57,8 +47,8 @@ struct PickForMeSheet: View {
     private func detail(_ entry: ShelfEntry) -> String {
         var bits: [String] = []
         if let pages = model.bookExtras[entry.bookID]?.pages { bits.append(String(localized: "\(pages) pages")) }
-        if let rating = model.bookExtras[entry.bookID]?.rating { bits.append(String(format: "%.2f ★", rating)) }
-        if let added = entry.dateAdded, !added.isEmpty { bits.append(String(localized: "added \(added)")) }
+        if let rating = model.bookExtras[entry.bookID]?.rating { bits.append("★ " + rating.formatted(.number.precision(.fractionLength(2)))) }
+        if let added = entry.dateAdded, !added.isEmpty { bits.append(String(localized: "added \(ReadDates.shown(added))")) }
         return bits.joined(separator: " · ")
     }
 
@@ -67,7 +57,7 @@ struct PickForMeSheet: View {
         if pool.isEmpty { seen = []; pool = candidates }
         guard let choice = pool.randomElement() else { return }
         seen.insert(choice.id)
-        withAnimation(.spring(response: 0.4, dampingFraction: 0.75)) { pick = choice }
+        withAnimation(.easeOut(duration: 0.25)) { pick = choice }
     }
 }
 
@@ -88,27 +78,19 @@ struct QuickRateSheet: View {
     var body: some View {
         VStack(spacing: 14) {
             HStack {
-                Text("Rate Unrated Books").appFont(size: 15, weight: .semibold)
+                Text("Rate Unrated Books").heading()
                 Spacer()
                 Text("\(queue.count) left").appFont(size: 11).foregroundStyle(.secondary)
             }
             if let entry = queue.first {
-                CachedAsyncImage(url: entry.coverURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.15))
-                    }
-                }
-                .frame(width: 120, height: 180)
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                BookCover(url: entry.coverURL, title: entry.title, author: entry.author, width: 120)
                 .id(entry.id)
                 .transition(.push(from: .trailing))
                 VStack(spacing: 2) {
-                    Text(entry.title).appFont(size: 14, weight: .semibold).multilineTextAlignment(.center).lineLimit(2)
+                    Text(entry.title).heading(17).multilineTextAlignment(.center).lineLimit(2)
                     Text(entry.author).appFont(size: 12).foregroundStyle(.secondary)
                     if let date = entry.dateRead, !date.isEmpty {
-                        Text(String(localized: "read \(date)")).appFont(size: 11).foregroundStyle(.tertiary)
+                        Text(String(localized: "read \(ReadDates.shown(date))")).appFont(size: 11).foregroundStyle(.tertiary)
                     }
                 }
                 HStack(spacing: 8) {
@@ -133,11 +115,10 @@ struct QuickRateSheet: View {
                     Text("Press 1–5 to rate, S to skip.").appFont(size: 10).foregroundStyle(.tertiary)
                 }
             } else {
-                Image(systemName: "checkmark.seal.fill").appFont(size: 40).foregroundStyle(.green)
                 Text(rated > 0 ? String(localized: "Rated \(rated) books. All done!") : String(localized: "Every book on Read has a rating."))
                     .foregroundStyle(.secondary)
             }
-            Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(.link)
+            Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).textLink()
         }
         .padding(22)
         .frame(width: 400)

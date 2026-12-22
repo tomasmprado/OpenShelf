@@ -7,6 +7,86 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
+## [Unreleased]
+
+### Added
+
+- **Photograph a quote** (⇧⌘P, in Notes, or next to *Add a quote* in Book
+  Details): point the Mac's camera, or an iPhone through Continuity Camera,
+  at a page — or drop in a photo — drag over the lines you want, fix them if
+  needed and keep them as a quote. The text is read on your Mac, with words
+  cut at the end of a line put back together.
+- **Prices on Want to Read**: the cheapest price found at Apple Books or, in
+  Portugal, Wook, on each book; sort by Price, or show only those under 5 €.
+  Filter → *Check Prices Now* looks them up without turning alerts on.
+- **Lent books**: who has a book and since when, with a reminder to ask for
+  it back. From a book's menu or its details; listed in Stats.
+- **Read more than once**: every date Goodreads has for a book counts in
+  Stats, Year in Books and the year filter, and Stats lists your rereads.
+  Finishing a book again keeps the earlier date even if Goodreads drops it.
+- **A copy of your reviews**, taken from your shelves as they load: shown in
+  Book Details, and included in backups and CSV exports.
+- **Export to Markdown** (File menu, or Notes): one file per book with your
+  notes, quotes and review, for Obsidian and the like. Exporting again
+  updates the files and keeps what you wrote at the end of them.
+- **BiblioLED** in Where to Get It, in Portugal: set your library's region in
+  Settings → Reading Apps to search its free ebooks and audiobooks.
+- **Assistants (MCP)**: `reading_stats`, and — only if you allow it in
+  Settings → Assistants — `search_notes` for your notes, quotes and reviews.
+
+- **Pages and themes on quotes**: give a quote its page and what it's about,
+  filter Notes by theme, and copy it with its reference. A photographed page's
+  number is read too. They go into Markdown (as tags) and to assistants.
+- **Your quotes as a small book**: the ones on screen — all, or one theme —
+  as an A5 PDF with a cloth cover, to print or give away (Notes → Export).
+- **At Home**: the paper books you have and which shelf they're on. Scan their
+  barcodes one after another, or use At Home in a book's menu. Want to Read
+  says when you already have a book, in any edition.
+- **Words**, in Notes: a word you met, the sentence it was in and its meaning,
+  filled in from your Mac's own dictionaries.
+- **When They Were Written**, in Stats: a shelf for each century.
+- **When you'd finish what's next**: with Want to Read in your own order, each
+  book gets a date at your pace of the last twelve months, and the outlines on
+  the year's shelf get the names of the books to come.
+- **Select several books** (or ⌘-click) to move, rate, place at home or remove
+  together, with one Undo.
+- **Go menu**: ⌘1 to ⌘6 for the panes, ⌘R to reload.
+- Stats compares this year with last year up to the same day.
+
+### Changed
+
+- **Reviews** have room to write in, open with the review you've posted so you
+  can edit it, and keep a draft until Goodreads has it.
+- **A new look, closer to a book than to a dashboard.** Titles, headings,
+  figures and quotes are set in New York, the Mac's own serif; content sits on
+  the page, separated by space and thin lines, and glass is left to the
+  controls. One colour marks what matters: the red of the first spine in the
+  icon, or the accent colour chosen in System Settings.
+- **The year's shelf**, in Home and Stats: a spine for each book you've read
+  this year, in its cover's colour and as thick as it is long, an outline for
+  each one still to go, and a mark where an even pace would be today.
+- Home opens with the date and the book you're in the middle of.
+- Books without a cover get a cloth one with their title and author.
+- Your Year in Books and the pictures you share look like bound covers.
+- Dates, and most decimals, follow your Mac's language.
+- The three-dot menu on each row stays faint until the pointer is on it.
+- CSV exports have two more columns at the end: My Review and All Dates Read.
+- Lent books and earlier read dates are in backups and iCloud sync. Restoring
+  a backup from before this version leaves them alone.
+
+### Fixed
+
+- Reviewing or rating a book from Book Details (or through an assistant's
+  `mark_read`) replaced the date you'd read it with today's.
+- A review that couldn't be posted was lost.
+- A barcode whose Goodreads page didn't load showed a book without a title;
+  scanning it again tries again.
+- Books with more than one read date, or one plus "not set", were missing
+  from every per-year number.
+- Apple Books price alerts could be about a study guide with the book's title;
+  the author has to match now.
+- Settings → Assistants is in Portuguese when the app is.
+
 ## [3.5.0] — 2026-12-20
 
 ### Added

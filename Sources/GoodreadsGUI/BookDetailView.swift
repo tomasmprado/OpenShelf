@@ -25,19 +25,27 @@ struct BookDetailView: View {
     @State private var noteLoaded = false
     @State private var savedNote = BookNote()
     @State private var newQuote = ""
+    @State private var photographing = false
+    @State private var myReview = ""
     @State private var nextInSeries: GoodreadsSeries.Volume?
     @State private var isLoadingReviews = false
     @State private var reviewsError: String?
 
     @State private var rating = 0
+    /// The rating Goodreads has.
+    @State private var savedRating = 0
     @State private var reviewText = ""
     @State private var isPosting = false
+    @State private var postError: String?
+    @State private var quoteDetails: [String: QuoteDetail] = [:]
+    @State private var newPage = ""
+    @State private var editingQuote: Int?
 
     var body: some View {
         VStack(spacing: 0) {
             GlassHeader {
                 Text("Book Details")
-                    .appFont(size: 13, weight: .semibold)
+                    .heading(13)
                 Spacer()
                 if let goodreadsID, let url = LibraryModel.goodreadsURL(bookID: goodreadsID) {
                     ShareLink(item: url,
@@ -54,7 +62,7 @@ struct BookDetailView: View {
             }
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 24) {
                     header
                     BookAboutView(about: about, genres: genres.isEmpty ? shownBook.genresFromCategories : genres,
                                   book: shownBook,
@@ -66,6 +74,10 @@ struct BookDetailView: View {
                     friendsSection
                     if let id = goodreadsID ?? (resolveError != nil ? book.id : nil) {
                         BookFileSection(bookID: id, title: book.title, author: authorName)
+                        HStack(spacing: 24) {
+                            AtHomeSection(book: book, bookID: id, model: model)
+                            LoanSection(book: book, bookID: id, model: model)
+                        }
                     }
                     Divider()
                     composeBox
@@ -74,12 +86,11 @@ struct BookDetailView: View {
                     Divider()
                     reviewsSection
                 }
-                .padding(16)
+                .padding(28)
             }
         }
         .frame(width: 720, height: 720)
         .fixedSheetWindow()
-        .background(alignment: .top) { CoverBackdrop(url: book.coverURL) }
         .task { await resolveAndLoad() }
         .task(id: series) { await loadNextInSeries() }
         .task(id: noteKey) {
@@ -87,6 +98,9 @@ struct BookDetailView: View {
             note = await BookNotes.note(for: noteKey)
             savedNote = note
             noteLoaded = true
+            quoteDetails = await QuoteDetail.store.all()
+            savedRating = ShelfCache.entry(bookID: noteKey)?.rating ?? 0
+            if rating == 0 { rating = savedRating }
         }
         .task(id: note) {
             // Saved a moment after typing stops.
@@ -107,26 +121,13 @@ struct BookDetailView: View {
     // MARK: - Header
 
     private var header: some View {
-        HStack(alignment: .top, spacing: 14) {
-            Group {
-                if let url = book.coverURL {
-                    CachedAsyncImage(url: url) { phase in
-                        if case .success(let image) = phase {
-                            image.resizable().aspectRatio(contentMode: .fit)
-                        } else {
-                            coverPlaceholder
-                        }
-                    }
-                } else {
-                    coverPlaceholder
-                }
-            }
-            .frame(width: 110, height: 160)
-            .clipShape(RoundedRectangle(cornerRadius: 5))
+        HStack(alignment: .top, spacing: 24) {
+            BookCover(url: book.coverURL, title: shownBook.title, author: authorName, width: 132, whole: true)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(shownBook.title)
-                    .appFont(size: 17, weight: .semibold)
+                    .appFont(size: 26, weight: .semibold, design: .serif)
+                    .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                 if preferGoogle, Suggestions.normalizedTitle(shownBook.title) != Suggestions.normalizedTitle(book.title) {
                     Text(book.title)
@@ -136,11 +137,11 @@ struct BookDetailView: View {
                 }
                 if let authorURL {
                     Button(authorName) { model.showAuthorPage(authorURL) }
-                        .appFont(size: 13)
-                        .buttonStyle(.link)
+                        .appFont(size: 15)
+                        .textLink()
                 } else {
                     Text(authorName)
-                        .appFont(size: 13)
+                        .appFont(size: 15)
                         .foregroundStyle(.secondary)
                 }
 
@@ -148,14 +149,12 @@ struct BookDetailView: View {
                     seriesLine(series)
                 }
 
-                HStack(spacing: 6) {
-                    ForEach(metaBits, id: \.self) { bit in
-                        Text(bit)
-                            .appFont(size: 11)
-                            .foregroundStyle(.secondary)
-                    }
+                if !metaBits.isEmpty {
+                    Text(metaBits.joined(separator: ", "))
+                        .appFont(size: 12)
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
                 }
-                .padding(.top, 2)
 
                 if let rating = book.rating {
                     Text("Google rating: ★ \(rating)")
@@ -190,7 +189,7 @@ struct BookDetailView: View {
                 Label(series.position.map { String(localized: "\(series.title) #\($0)") } ?? series.title,
                       systemImage: "books.vertical")
             }
-            .buttonStyle(.link)
+            .textLink()
             .appFont(size: 12)
             .help("Open the series on Goodreads")
 
@@ -237,12 +236,6 @@ struct BookDetailView: View {
         book.author.isEmpty ? (about?.authorName ?? "") : book.author
     }
 
-    private var coverPlaceholder: some View {
-        RoundedRectangle(cornerRadius: 5)
-            .fill(Color.secondary.opacity(0.15))
-            .overlay(Image(systemName: "book.closed").appFont(size: 24).foregroundStyle(.tertiary))
-    }
-
     // MARK: - Friends
 
     @ViewBuilder
@@ -251,8 +244,7 @@ struct BookDetailView: View {
             let readers = FriendsBooks.friends(with: goodreadsID, in: model.friendsBooks)
             if !readers.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Friends Who Read This")
-                        .appFont(size: 12, weight: .semibold)
+                    Text("Friends Who Read This").heading()
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(readers) { friendChip($0) }
@@ -270,7 +262,7 @@ struct BookDetailView: View {
                 } label: {
                     Label("See which friends have read this", systemImage: "person.2")
                 }
-                .buttonStyle(.link)
+                .textLink()
                 .appFont(size: 11)
                 .help("Reads your friends’ Read and Currently Reading shelves once; refreshed every few days")
             }
@@ -282,15 +274,7 @@ struct BookDetailView: View {
             if let url = friend.profileURL { Task { await model.openFriendProfile(url) } }
         } label: {
             HStack(spacing: 6) {
-                CachedAsyncImage(url: friend.avatarURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Circle().fill(Color.secondary.opacity(0.2))
-                    }
-                }
-                .frame(width: 22, height: 22)
-                .clipShape(Circle())
+                Avatar(url: friend.avatarURL, name: friend.name, size: 22)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(friend.name).appFont(size: 11, weight: .medium).lineLimit(1)
                     Group {
@@ -299,7 +283,7 @@ struct BookDetailView: View {
                             Text("Reading now")
                         case .read:
                             if let rating = friend.book.rating {
-                                Text(String(repeating: "★", count: rating)).foregroundStyle(.orange)
+                                Stars(rating: rating, size: 9)
                             } else {
                                 Text("Read it")
                             }
@@ -339,8 +323,7 @@ struct BookDetailView: View {
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("My Notes")
-                    .appFont(size: 12, weight: .semibold)
+                Text("My Notes").heading()
                 Spacer()
                 Text("Only on this Mac")
                     .appFont(size: 10)
@@ -358,13 +341,17 @@ struct BookDetailView: View {
 
             ForEach(Array(note.quotes.enumerated()), id: \.offset) { index, quote in
                 HStack(alignment: .top, spacing: 6) {
-                    Image(systemName: "quote.opening")
-                        .appFont(size: 10)
-                        .foregroundStyle(.secondary)
-                    Text(quote)
-                        .appFont(size: 12, italic: true)
-                        .textSelection(.enabled)
+                    VStack(alignment: .leading, spacing: 3) {
+                        QuoteText(text: quote, size: 14)
+                        if let caption = detail(of: quote).caption {
+                            Text(caption).appFont(size: 11).foregroundStyle(.secondary).padding(.leading, 11)
+                        }
+                    }
                     Spacer()
+                    Button { editingQuote = index } label: { Image(systemName: "pencil") }
+                        .buttonStyle(.borderless)
+                        .help("Page and Themes…")
+                        .accessibilityLabel(Text("Page and Themes…"))
                     Button {
                         note.quotes.remove(at: index)
                     } label: {
@@ -380,8 +367,32 @@ struct BookDetailView: View {
                     .textFieldStyle(.roundedBorder)
                     .lineLimit(1...3)
                     .onSubmit(addQuote)
+                TextField("Page", text: $newPage)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 60)
+                    .onSubmit(addQuote)
                 Button("Add", action: addQuote)
                     .disabled(newQuote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !noteLoaded)
+                Button { photographing = true } label: { Image(systemName: "text.viewfinder") }
+                    .disabled(!noteLoaded)
+                    .help("Photograph a page and keep a quote from it")
+                    .accessibilityLabel(Text("Photograph a Quote…"))
+            }
+            .sheet(isPresented: $photographing) {
+                QuoteCaptureSheet(model: model, bookTitle: book.title) { quote, detail in
+                    note.quotes.append(quote)
+                    setDetail(detail, for: quote)
+                }
+            }
+            .sheet(isPresented: Binding(get: { editingQuote != nil }, set: { if !$0 { editingQuote = nil } })) {
+                if let index = editingQuote, note.quotes.indices.contains(index) {
+                    let old = note.quotes[index]
+                    EditQuoteSheet(text: old, detail: detail(of: old)) { text, detail in
+                        guard note.quotes.indices.contains(index), note.quotes[index] == old else { return }
+                        note.quotes[index] = text
+                        setDetail(detail, for: text, replacing: old)
+                    }
+                }
             }
         }
     }
@@ -390,29 +401,41 @@ struct BookDetailView: View {
         let quote = newQuote.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !quote.isEmpty, noteLoaded else { return }
         note.quotes.append(quote)
+        setDetail(QuoteDetail(page: newPage.trimmingCharacters(in: .whitespaces)), for: quote)
         newQuote = ""
+        newPage = ""
+    }
+
+    private func detail(of quote: String) -> QuoteDetail {
+        noteKey.flatMap { quoteDetails[QuoteDetail.key(quote, in: $0)] } ?? QuoteDetail()
+    }
+
+    private func setDetail(_ detail: QuoteDetail, for quote: String, replacing old: String? = nil) {
+        guard let noteKey else { return }
+        quoteDetails[QuoteDetail.key(quote, in: noteKey)] = detail
+        Task { await QuoteDetail.save(detail, for: quote, replacing: old, in: noteKey) }
     }
 
     // MARK: - Compose
 
     private var composeBox: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Your rating")
-                .appFont(size: 12, weight: .semibold)
+            Text("My Review").heading()
 
             StarPicker(rating: $rating)
 
-            TextField("Review (optional)", text: $reviewText, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(3...6)
+            ReviewEditor(bookID: goodreadsID, text: $reviewText, posted: $myReview)
 
             HStack {
+                if let postError {
+                    Text(postError).appFont(size: 11).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer()
                 if isPosting {
                     ProgressView().controlSize(.small)
                 } else {
-                    Button("Post") { Task { await post() } }
-                        .disabled(rating == 0 || goodreadsID == nil)
+                    Button(myReview.isEmpty ? String(localized: "Post") : String(localized: "Update Review")) { Task { await post() } }
+                        .disabled(goodreadsID == nil || (rating == savedRating && ReviewEditor.note(reviewText, posted: myReview).isEmpty))
                 }
             }
         }
@@ -423,9 +446,15 @@ struct BookDetailView: View {
         isPosting = true
         defer { isPosting = false }
 
-        await model.finish(bookID: goodreadsID, title: book.title,
-                           rating: rating, dateRead: Date(), note: reviewText)
-        reviewText = ""
+        await model.finish(bookID: goodreadsID, title: book.title, rating: rating > 0 ? rating : nil,
+                           dateRead: ShelfEntry.finishDate(of: goodreadsID, read: ShelfCache.read(.read)?.entries ?? []),
+                           note: ReviewEditor.note(reviewText, posted: myReview))
+        // What you wrote stays in the box, as a draft, when it didn't go through.
+        postError = model.status.flatMap { $0.isError ? $0.text : nil }
+        guard postError == nil else { return }
+        savedRating = rating
+        myReview = await MyReviews.all()[goodreadsID] ?? ""
+        reviewText = myReview
         await loadReviews(bookID: goodreadsID)
     }
 
@@ -434,8 +463,7 @@ struct BookDetailView: View {
     private var reviewsSection: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Goodreads Reviews")
-                    .appFont(size: 12, weight: .semibold)
+                Text("Goodreads Reviews").heading()
                 if isLoadingReviews {
                     ProgressView().controlSize(.small)
                 }
@@ -557,15 +585,7 @@ private struct ReviewRow: View {
     }
 
     private var avatar: some View {
-            CachedAsyncImage(url: review.reviewerAvatarURL) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Circle().fill(Color.secondary.opacity(0.2))
-                }
-            }
-            .frame(width: 32, height: 32)
-            .clipShape(Circle())
+            Avatar(url: review.reviewerAvatarURL, name: review.reviewerName, size: 32)
     }
 
     @ViewBuilder
@@ -575,22 +595,17 @@ private struct ReviewRow: View {
                     if review.reviewerURL != nil {
                         Button(review.reviewerName, action: openReviewer)
                             .appFont(size: 12, weight: .medium)
-                            .buttonStyle(.link)
+                            .textLink()
                             .help("See \(review.reviewerName)’s profile")
                     } else {
                         Text(review.reviewerName)
                             .appFont(size: 12, weight: .medium)
                     }
                     if review.reviewerIsAuthor == true {
-                        Text("Author").appFont(size: 9, weight: .semibold)
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Capsule().fill(Color.accentColor.opacity(0.2)))
+                        Text("Author").appFont(size: 11).foregroundStyle(Color.rubric)
                     }
                     if let rating = review.rating {
-                        Text(String(repeating: "★", count: rating))
-                            .appFont(size: 11)
-                            .foregroundStyle(.yellow)
-                            .accessibilityLabel(Text("\(rating) stars"))
+                        Stars(rating: rating).foregroundStyle(.secondary)
                     }
                 }
                 Text(review.text)
@@ -601,7 +616,7 @@ private struct ReviewRow: View {
                 HStack(spacing: 10) {
                     if review.text.count > 350 {
                         Button(expanded ? String(localized: "Show Less") : String(localized: "Show More")) { expanded.toggle() }
-                            .buttonStyle(.link)
+                            .textLink()
                             .appFont(size: 10)
                     }
                     if let likes = review.likeCount, likes > 0 {
@@ -611,31 +626,5 @@ private struct ReviewRow: View {
                     }
                 }
             }
-    }
-}
-
-/// The book's cover, blurred and faded behind the top of the sheet — gives
-/// the glass header something to refract, the way Apple's own apps do.
-private struct CoverBackdrop: View {
-    let url: URL?
-
-    var body: some View {
-        if hasLiquidGlass, let url {
-            CachedAsyncImage(url: url) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    Color.clear
-                }
-            }
-            .frame(height: 260)
-            .frame(maxWidth: .infinity)
-            .clipped()
-            .blur(radius: 40)
-            .opacity(0.55)
-            .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-        }
     }
 }

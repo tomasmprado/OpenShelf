@@ -132,9 +132,7 @@ struct TasteComparisonView: View {
                                     Text(entry.author).foregroundStyle(.secondary).lineLimit(1)
                                 }
                                 Spacer()
-                                Text(String(repeating: "★", count: entry.rating ?? 0))
-                                    .foregroundStyle(.yellow)
-                                    .accessibilityLabel(Text("\(entry.rating ?? 0) stars"))
+                                Stars(rating: entry.rating ?? 0).foregroundStyle(.secondary)
                             }
                             .appFont(size: 12)
                         }
@@ -153,19 +151,15 @@ struct TasteComparisonView: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).appFont(size: 22, weight: .semibold, design: .rounded)
+            Text(value).appFont(size: 26, weight: .semibold, design: .serif)
             Text(label).appFont(size: 11).foregroundStyle(.secondary)
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 14)
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .appFont(size: 12, weight: .semibold)
-                .foregroundStyle(.secondary)
+            Text(title).heading(14)
             content()
         }
     }

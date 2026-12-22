@@ -16,7 +16,7 @@ struct BookAboutView: View {
     @State private var synopsisExpanded = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 22) {
             if let about, let average = about.averageRating, average > 0 {
                 ratingSummary(average: average, about: about)
             }
@@ -24,7 +24,7 @@ struct BookAboutView: View {
                 synopsisBlock(synopsis)
             }
             if !genres.isEmpty {
-                genreChips
+                genreLine
             }
             if !facts.isEmpty {
                 factsGrid
@@ -44,40 +44,18 @@ struct BookAboutView: View {
     // MARK: Rating
 
     private func ratingSummary(average: Double, about: GoodreadsBookPage.About) -> some View {
-        HStack(alignment: .center, spacing: 16) {
+        HStack(alignment: .center, spacing: 40) {
             VStack(alignment: .leading, spacing: 2) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(String(format: "%.2f", average))
-                        .appFont(size: 26, weight: .bold, design: .rounded)
-                    Text("★").appFont(size: 18).foregroundStyle(.orange)
-                }
+                Text(verbatim: average.formatted(.number.precision(.fractionLength(2))))
+                    .appFont(size: 32, weight: .semibold, design: .serif)
                 Text(countsLine(about))
                     .appFont(size: 11)
                     .foregroundStyle(.secondary)
             }
             .accessibilityElement(children: .combine)
 
-            if let byStars = about.ratingsByStars, let most = byStars.max(), most > 0 {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach((0..<5).reversed(), id: \.self) { index in
-                        HStack(spacing: 6) {
-                            Text("\(index + 1)★")
-                                .appFont(size: 9)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 18, alignment: .trailing)
-                            GeometryReader { proxy in
-                                Capsule().fill(Color.secondary.opacity(0.15))
-                                    .overlay(alignment: .leading) {
-                                        Capsule().fill(Color.orange)
-                                            .frame(width: proxy.size.width * CGFloat(byStars[index]) / CGFloat(most))
-                                    }
-                            }
-                            .frame(height: 5)
-                        }
-                    }
-                }
-                .frame(maxWidth: 220)
-                .accessibilityHidden(true)
+            if let byStars = about.ratingsByStars, byStars.contains(where: { $0 > 0 }) {
+                RatingBars(counts: byStars).frame(maxWidth: 260)
             }
             Spacer(minLength: 0)
         }
@@ -99,12 +77,11 @@ struct BookAboutView: View {
     }
 
     private func synopsisBlock(_ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Synopsis")
-                .appFont(size: 12, weight: .semibold)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Synopsis").heading()
             Text(text)
-                .appFont(size: 12)
-                .foregroundStyle(.secondary)
+                .appFont(size: 14, design: .serif)
+                .lineSpacing(4)
                 .lineLimit(synopsisExpanded ? nil : 6)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -112,7 +89,7 @@ struct BookAboutView: View {
                 Button(synopsisExpanded ? String(localized: "Show Less") : String(localized: "Show More")) {
                     withAnimation(.easeInOut(duration: 0.15)) { synopsisExpanded.toggle() }
                 }
-                .buttonStyle(.link)
+                .textLink()
                 .appFont(size: 11)
             }
         }
@@ -120,20 +97,13 @@ struct BookAboutView: View {
 
     // MARK: Genres
 
-    private var genreChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(genres.prefix(10), id: \.self) { genre in
-                    Text(GenreNames.display(genre))
-                        .appFont(size: 11)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(Capsule().fill(Color.secondary.opacity(0.12)))
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text("Genres: \(genres.prefix(10).map(GenreNames.display).joined(separator: ", "))"))
+    private var genreLine: some View {
+        let names = genres.prefix(10).map(GenreNames.display).joined(separator: ", ")
+        return Text(names)
+            .appFont(size: 12)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(Text("Genres: \(names)"))
     }
 
     // MARK: Facts
@@ -204,18 +174,17 @@ struct BookAboutView: View {
     }
 
     private var factsGrid: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Details")
-                .appFont(size: 12, weight: .semibold)
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Details").heading()
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 16, verticalSpacing: 6) {
                 ForEach(facts, id: \.0) { label, value in
                     GridRow {
                         Text(label)
-                            .appFont(size: 11)
+                            .appFont(size: 12)
                             .foregroundStyle(.secondary)
-                            .gridColumnAlignment(.trailing)
+                            .gridColumnAlignment(.leading)
                         Text(value)
-                            .appFont(size: 11)
+                            .appFont(size: 12)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -234,12 +203,11 @@ struct BookAboutView: View {
     }
 
     private func listBlock(_ title: String, _ lines: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(title)
-                .appFont(size: 12, weight: .semibold)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).heading()
             ForEach(lines, id: \.self) { line in
                 Text(line)
-                    .appFont(size: 11)
+                    .appFont(size: 12)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }

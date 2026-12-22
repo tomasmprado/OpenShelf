@@ -14,6 +14,7 @@ struct FinishSheet: View {
     @State private var rating = 0
     @State private var setDate = true
     @State private var dateRead = Date()
+    @State private var posted = ""
     @State private var note = ""
     @State private var letter = ""
 
@@ -21,7 +22,7 @@ struct FinishSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .appFont(size: 14, weight: .semibold)
+                    .heading(17)
                     .lineLimit(2)
                 Text(author)
                     .appFont(size: 12)
@@ -39,9 +40,7 @@ struct FinishSheet: View {
                 .disabled(!setDate)
                 .opacity(setDate ? 1 : 0.4)
 
-            TextField("Review (optional)", text: $note, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
-                .lineLimit(3...6)
+            ReviewEditor(bookID: bookID, text: $note, posted: $posted, height: 120)
 
             VStack(alignment: .leading, spacing: 4) {
                 Label("A letter to yourself", systemImage: "envelope")
@@ -57,7 +56,7 @@ struct FinishSheet: View {
                 Button("Cancel") { dismiss() }
                     .keyboardShortcut(.cancelAction)
                 Button("Mark Read") {
-                    commit(rating > 0 ? rating : nil, setDate ? dateRead : nil, note)
+                    commit(rating > 0 ? rating : nil, setDate ? dateRead : nil, ReviewEditor.note(note, posted: posted))
                     LetterBox.shared.add(letter, title: title, author: author, bookID: bookID, cover: cover,
                                          opens: Calendar.current.date(byAdding: .year, value: 1, to: Date()) ?? Date())
                     dismiss()
@@ -66,7 +65,7 @@ struct FinishSheet: View {
             }
         }
         .padding(16)
-        .frame(width: 360)
+        .frame(width: 440)
     }
 }
 
@@ -83,7 +82,7 @@ struct StarPicker: View {
                 } label: {
                     Image(systemName: star <= rating ? "star.fill" : "star")
                         .appFont(size: size)
-                        .foregroundStyle(star <= rating ? Color.yellow : Color.secondary.opacity(0.5))
+                        .foregroundStyle(star <= rating ? Color.rubric : Color.secondary.opacity(0.5))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(star) stars")

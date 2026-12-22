@@ -151,12 +151,12 @@ struct AbandonedCard: View {
     var body: some View {
         let books = AbandonedBooks.sorted(model.abandoned)
         if !books.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 let thisYear = AbandonedBooks.sorted(model.abandoned,
                                                      year: Calendar.current.component(.year, from: Date())).count
                 HStack {
                     Text("Stopped Reading")
-                        .appFont(size: 13, weight: .semibold)
+                        .heading()
                     Spacer()
                     Text("\(thisYear) this year")
                         .appFont(size: 11)
@@ -164,18 +164,10 @@ struct AbandonedCard: View {
                 }
                 ForEach(books.prefix(12)) { book in
                     HStack(spacing: 10) {
-                        CachedAsyncImage(url: book.coverURL) { phase in
-                            if case .success(let image) = phase {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            } else {
-                                RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15))
-                            }
-                        }
-                        .frame(width: 28, height: 42)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                        BookCover(url: book.coverURL, title: book.title, author: book.author, width: 28)
 
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(book.title).appFont(size: 12, weight: .medium).lineLimit(1)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(book.title).appFont(size: 13, weight: .medium, design: .serif).lineLimit(1)
                             Text(detail(book))
                                 .appFont(size: 10)
                                 .foregroundStyle(.secondary)
@@ -188,7 +180,7 @@ struct AbandonedCard: View {
                             Divider()
                             Button("Forget", role: .destructive) { Task { await model.forgetAbandoned(book) } }
                         } label: {
-                            Image(systemName: "ellipsis.circle")
+                            Image(systemName: "ellipsis")
                         }
                         .menuStyle(.borderlessButton)
                         .fixedSize()
@@ -196,8 +188,7 @@ struct AbandonedCard: View {
                     }
                 }
             }
-            .padding(14)
-            .glassCard(cornerRadius: 14)
+            .pagePart()
         }
     }
 

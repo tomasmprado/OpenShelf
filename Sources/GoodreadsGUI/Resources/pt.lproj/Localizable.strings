@@ -100,7 +100,7 @@
 "Friends" = "Amigos";
 "from %lld finished in %lld days" = "de %lld terminados em %lld dias";
 "German" = "Alemão";
-"Goal reached 🎉" = "Objetivo alcançado 🎉";
+"Goal reached" = "Objetivo alcançado";
 "Goal: %lld" = "Objetivo: %lld";
 "Goodreads" = "Goodreads";
 "Goodreads accepted the request but the book is still on %@." = "O Goodreads aceitou o pedido, mas o livro continua em %@.";
@@ -248,7 +248,6 @@
 "Welcome to OpenShelf" = "Bem-vindo à OpenShelf";
 "Writing file…" = "A escrever o ficheiro…";
 "Year" = "Ano";
-"Your rating" = "A tua classificação";
 "Your Ratings" = "As tuas classificações";
 "“%@” %@ %@%@" = "“%@” %@ %@%@";
 "“%@” → %@%@" = "“%@” → %@%@";
@@ -455,7 +454,7 @@
 "When you’ve joined this year’s Reading Challenge on Goodreads, Stats uses its goal. Otherwise you set the goal in Stats." = "Se aderiste ao Reading Challenge deste ano no Goodreads, as Estatísticas usam essa meta. Caso contrário, defines a meta nas Estatísticas.";
 "Why? (optional)" = "Porquê? (opcional)";
 "Your goal comes from your Reading Challenge. Change it there." = "A meta vem do teu Reading Challenge. Muda-a lá.";
-"Your notes and quotes, your progress history and the books you stopped reading exist only on this Mac. Save them to a file you keep elsewhere, like iCloud Drive." = "As tuas notas e citações, o histórico de progresso e os livros abandonados só existem neste Mac. Guarda-os num ficheiro noutro sítio, como o iCloud Drive.";
+"Your notes, quotes, words and review drafts, your progress history and the books you stopped reading, lent or have at home exist only on this Mac. Save them, with a copy of your Goodreads reviews, to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight." = "As tuas notas, citações, palavras e rascunhos de críticas, o teu histórico de progresso e os livros que abandonaste, emprestaste ou tens em casa só existem neste Mac. Guarda-os, com uma cópia das tuas críticas do Goodreads, num ficheiro noutro sítio, como o iCloud Drive. As cópias automáticas guardam as últimas oito.";
 "macOS didn’t let the app read Apple Books. Choose its folder to allow it once, or turn on Full Disk Access for OpenShelf in System Settings." = "O macOS não deixou a app ler o Apple Books. Escolhe a pasta para autorizar uma vez, ou ativa o Acesso total ao disco para a OpenShelf nas Definições do Sistema.";
 "stopped at %lld%%" = "parou nos %lld%%";
 "“%@” is back on Currently Reading." = "“%@” voltou para A Ler.";
@@ -537,7 +536,6 @@
 "Unknown book" = "Livro desconhecido";
 "Waiting the longest" = "À espera há mais tempo";
 "Where to Get It" = "Onde arranjar";
-"Your notes and quotes, your progress history and the books you stopped reading exist only on this Mac. Save them to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight." = "As tuas notas e citações, o histórico de progresso e os livros abandonados só existem neste Mac. Guarda-os num ficheiro noutro sítio, como o iCloud Drive. As cópias automáticas guardam as últimas oito.";
 "The title on Goodreads" = "O título no Goodreads";
 
 /* 2.8 */
@@ -599,7 +597,6 @@
 "Apple Books’ folder is hidden: press ⌘⇧G, paste ~/Library/Containers/com.apple.iBooksX/Data/Documents, then click Open." = "A pasta do Apple Books está escondida: carrega em ⌘⇧G, cola ~/Library/Containers/com.apple.iBooksX/Data/Documents e carrega em Abrir.";
 
 /* 2.9 */
-"%@ Goal" = "Meta de %@";
 "%@ is cheaper in Apple Books" = "%@ está mais barato no Apple Books";
 "%@ is free in Apple Books" = "%@ está grátis no Apple Books";
 "%@ ratings" = "%@ classificações";
@@ -617,7 +614,6 @@
 "Bring over to Goodreads" = "Passar para o Goodreads";
 "Choose Share Card… to save it as an image." = "Escolhe Partilhar cartão… para guardar como imagem.";
 "Connect your Kobo by USB, then open this again." = "Liga o Kobo por USB e volta a abrir isto.";
-"Dotted line: where an even pace would be today." = "Linha tracejada: onde estarias hoje a um ritmo constante.";
 "Eject Kobo" = "Ejetar Kobo";
 "Every book on Read has a rating." = "Todos os livros em Lidos têm classificação.";
 "Export Library saves every shelf to one spreadsheet file, close to Goodreads' own export. Signing out keeps your notes and progress history." = "Exportar biblioteca guarda todas as prateleiras numa folha de cálculo, parecida com a exportação do Goodreads. Terminar sessão mantém as tuas notas e o histórico de progresso.";
@@ -626,9 +622,6 @@
 "Friends who’ve joined this year’s Reading Challenge race here too." = "Os amigos que aderiram ao desafio de leitura deste ano também correm aqui.";
 "General" = "Geral";
 "Getting your year ready… %lld of %lld" = "A preparar o teu ano… %lld de %lld";
-"Good afternoon" = "Boa tarde";
-"Good evening" = "Boa noite";
-"Good morning" = "Bom dia";
 "Hidden gem" = "Pérola escondida";
 "Highlights and notes (%lld)" = "Destaques e notas (%lld)";
 "Kinder than most readers (they gave %@)" = "Mais generoso do que a maioria (deram %@)";
@@ -709,11 +702,9 @@
 "days in a row" = "dias seguidos";
 "e.g. Wook" = "ex.: Wook";
 "finished this month" = "acabados este mês";
-"of %lld" = "de %lld";
 "only %@ ratings" = "só %@ classificações";
 "or drop a file here, then open it in Apple Books or send it to your Kobo." = "ou larga aqui um ficheiro; depois abre-o no Apple Books ou envia-o para o Kobo.";
 "then %@" = "depois %@";
-"to this year’s goal" = "até à meta deste ano";
 "Calibre" = "Calibre";
 "Highlights and notes you made in Calibre’s e-book viewer." = "Destaques e notas que fizeste no leitor de e-books do Calibre.";
 "No Calibre library found. Choose it in Settings → Reading Apps." = "Não foi encontrada nenhuma biblioteca do Calibre. Escolhe-a em Definições → Apps de leitura.";
@@ -802,7 +793,7 @@
 "On %@" = "Em %@";
 "Other" = "Outra";
 "No book found for ISBN %@." = "Nenhum livro encontrado com o ISBN %@.";
-"Try typing the title in Search." = "Experimenta escrever o título na Pesquisa.";
+"Scan it again, or type the title in Search." = "Lê-o outra vez ou escreve o título na Pesquisa.";
 "Book %lld" = "Livro %lld";
 "Open Series in Google Play Books" = "Abrir série no Google Play Livros";
 "Finding countries… %lld to go" = "A procurar países… faltam %lld";
@@ -825,9 +816,6 @@
 "You’ve seen them all for now." = "Por agora já viste todos.";
 "Find More" = "Procurar mais";
 "Bring back the last book" = "Voltar a mostrar o último livro";
-"WANT TO READ" = "QUERO LER";
-"PASS" = "PASSAR";
-"READ IT" = "JÁ LI";
 "Pass" = "Passar";
 "I’ve read it" = "Já li";
 
@@ -868,7 +856,6 @@
 "Squares you ticked yourself are cleared." = "As casas que marcaste à mão são apagadas.";
 "Bingo %@" = "Bingo %@";
 "%lld of %lld · %lld books read this year" = "%lld de %lld · %lld livros lidos este ano";
-"BINGO ×%lld!" = "BINGO ×%lld!";
 "Deal a new card from your gaps" = "Faz um cartão novo a partir do que te falta";
 "Ticked" = "Marcada";
 "You’ve never done this." = "Nunca fizeste isto.";
@@ -949,5 +936,144 @@
 "Sync Now" = "Sincronizar agora";
 "With" = "Com";
 "iCloud" = "iCloud";
-"Your notes and quotes, letters, progress history, reading time, the books you stopped reading, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads." = "As tuas notas e citações, cartas, histórico de progresso, tempo de leitura, livros que deixaste a meio, os swipes do Descobrir e o que ele aprendeu, e o teu cartão de bingo passam para os teus outros Macs com o mesmo iCloud, através de uma pasta OpenShelf no iCloud Drive. Liga isto em cada Mac. As estantes e as classificações já vêm do Goodreads.";
+"Your notes, quotes, words, review drafts and letters, progress history, reading time, the books you stopped reading, lent or have at home, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads." = "As tuas notas, citações, palavras, rascunhos de críticas e cartas, histórico de progresso, tempo de leitura, livros que deixaste a meio, emprestaste ou tens em casa, os swipes do Descobrir e o que ele aprendeu, e o teu cartão de bingo passam para os teus outros Macs com o mesmo iCloud, através de uma pasta OpenShelf no iCloud Drive. Liga isto em cada Mac. As estantes e as classificações já vêm do Goodreads.";
 "Turn on iCloud Drive in System Settings → Apple Account → iCloud to keep your notes, letters and progress in step with your other Macs." = "Liga o iCloud Drive em Definições do Sistema → Conta Apple → iCloud para manter as tuas notas, cartas e progresso iguais nos teus outros Macs.";
+
+/* Settings → Assistants */
+"Assistants" = "Assistentes";
+"MCP Server" = "Servidor MCP";
+"Let AI assistants use OpenShelf" = "Deixar assistentes de IA usar a OpenShelf";
+"Status" = "Estado";
+"Running" = "Ligado";
+"Starting…" = "A ligar…";
+"Claude, Hermes, Cursor and other apps that speak the Model Context Protocol can list your shelves, search, update progress, rate and mark books as read. Only apps on this Mac with the token below can connect, and only while OpenShelf is open." = "O Claude, o Hermes, o Cursor e outras apps que usam o Model Context Protocol podem ver as tuas prateleiras, procurar, atualizar o progresso, classificar e marcar livros como lidos. Só apps neste Mac com o token abaixo se podem ligar, e só com a OpenShelf aberta.";
+"Connect an assistant" = "Ligar um assistente";
+"Address" = "Endereço";
+"Token" = "Token";
+"Hide" = "Esconder";
+"Copy Configuration" = "Copiar configuração";
+"Copy Token" = "Copiar token";
+"New Token" = "Novo token";
+"Paste the configuration into your assistant’s MCP settings. A new token disconnects every assistant using the old one." = "Cola a configuração nas definições de MCP do teu assistente. Um token novo desliga todos os assistentes que usem o antigo.";
+
+/* 3.6: quotes from photos, prices, notes for assistants, Markdown, loans, BiblioLED, reviews, rereads */
+"Photograph a Quote" = "Fotografar uma citação";
+"Photograph a Quote…" = "Fotografar uma citação…";
+"Photograph a page and keep a quote from it" = "Fotografar uma página e guardar uma citação";
+"Hold the page flat and well lit, filling the picture. You can also drop a photo here." = "Mantém a página direita e com boa luz, a encher a imagem. Também podes largar aqui uma fotografia.";
+"Choose a Photo…" = "Escolher fotografia…";
+"Take Photo" = "Tirar fotografia";
+"New Photo" = "Nova fotografia";
+"Turn" = "Rodar";
+"Reading the page… The first time can take a minute." = "A ler a página… Da primeira vez pode demorar um minuto.";
+"No text found. If the page is sideways, turn it; otherwise try a closer, sharper photo." = "Não foi encontrado texto. Se a página estiver de lado, roda-a; se não, tenta uma fotografia mais próxima e nítida.";
+"Drag over the lines you want, then fix anything that was read wrong." = "Arrasta sobre as linhas que queres e corrige o que tiver sido mal lido.";
+"Add Quote" = "Adicionar citação";
+"%lld added" = "%lld adicionadas";
+"Price" = "Preço";
+"Under %@" = "Menos de %@";
+"%@ at %@" = "%1$@ na %2$@";
+"Open at %@" = "Abrir na %@";
+"Check Prices Now" = "Ver preços agora";
+"Checking prices…" = "A ver preços…";
+"No prices yet. Choose Filter → Check Prices Now." = "Ainda não há preços. Escolhe Filtrar → Ver preços agora.";
+"Let them read my notes, quotes and reviews" = "Deixar ler as minhas notas, citações e críticas";
+"An assistant that runs in the cloud sends what it reads there. Reconnect the assistant after changing this." = "Um assistente que funciona na nuvem envia para lá o que lê. Volta a ligar o assistente depois de mudares isto.";
+"Export" = "Exportar";
+"Export to Markdown…" = "Exportar para Markdown…";
+"Choose a folder for your notes, such as one in your Obsidian vault." = "Escolhe uma pasta para as tuas notas, por exemplo uma do teu cofre do Obsidian.";
+"No notes, quotes or reviews to export yet." = "Ainda não há notas, citações ou críticas para exportar.";
+"what you write below this line stays when you export again" = "o que escreveres abaixo desta linha fica quando voltares a exportar";
+"My Review" = "A minha crítica";
+"Lend" = "Emprestar";
+"Lend…" = "Emprestar…";
+"Lend a Book" = "Emprestar um livro";
+"Who’s borrowing it?" = "A quem?";
+"Lent on" = "Desde";
+"Remind me on" = "Lembrar-me a";
+"Lent Books" = "Livros emprestados";
+"Lent to %@ since %@" = "Emprestado a %1$@ desde %2$@";
+"lent to %@" = "emprestado a %@";
+"It’s Back" = "Já voltou";
+"Back from %@" = "%@ já devolveu";
+"%@ still has your book" = "%@ ainda tem o teu livro";
+"“%@”, lent on %@." = "“%1$@”, emprestado a %2$@.";
+"My library’s region" = "Região da minha biblioteca";
+"Not set" = "Por definir";
+"Free ebooks and audiobooks from Portugal’s public libraries. With your region set, Where to Get It searches its catalogue for the book." = "Ebooks e audiolivros grátis das bibliotecas públicas portuguesas. Com a tua região definida, “Onde arranjar” procura o livro no catálogo dela.";
+"Read More Than Once" = "Lidos mais do que uma vez";
+
+/* The look: Home, the year's shelf */
+"of %lld books in %@" = "de %1$lld livros em %2$@";
+"today" = "hoje";
+"Where an even pace would be today" = "Onde estarias hoje a um ritmo constante";
+"Also Reading" = "Também a ler";
+"Each towards their own goal. The mark is an even pace today." = "Cada um rumo à sua meta. A marca é um ritmo constante hoje.";
+
+/* 3.7: quotes with pages, words, books at home, centuries, selecting several */
+"p. %@" = "p. %@";
+"Page and Themes…" = "Página e temas…";
+"Themes, separated by commas" = "Temas, separados por vírgulas";
+"Theme" = "Tema";
+"Every theme" = "Todos os temas";
+"Show only the quotes about one theme" = "Mostrar só as citações sobre um tema";
+"Copy with Reference" = "Copiar com referência";
+"Quotes as a PDF Book…" = "Citações como livro em PDF…";
+"The quotes on screen as a small book to print, or everything as Markdown files (Obsidian)" = "As citações no ecrã como um pequeno livro para imprimir, ou tudo em ficheiros Markdown (Obsidian)";
+"Update Review" = "Atualizar crítica";
+"Your review stays on Goodreads. To delete it, open the book there." = "A tua crítica continua no Goodreads. Para a apagares, abre o livro lá.";
+"This replaces the review on Goodreads as plain text: bold, links and spoiler tags are lost." = "Isto substitui a crítica no Goodreads por texto simples: perdem-se o negrito, as ligações e as marcas de spoiler.";
+"Draft kept until you post it." = "Rascunho guardado até o publicares.";
+"Words" = "Palavras";
+"Word" = "Palavra";
+"Save a Word" = "Guardar uma palavra";
+"Save a Word…" = "Guardar uma palavra…";
+"Save a word and look it up in your Mac’s dictionary" = "Guardar uma palavra e procurá-la no dicionário do Mac";
+"Search words" = "Procurar palavras";
+"What it means" = "O que significa";
+"The sentence it was in (optional)" = "A frase onde estava (opcional)";
+"No book" = "Nenhum livro";
+"Edit…" = "Editar…";
+"Open in Dictionary" = "Abrir no Dicionário";
+"Delete Word" = "Apagar palavra";
+"Words you meet while reading, with the sentence they were in and what they mean. Save one with +, or from a quote’s menu." = "Palavras que encontras ao ler, com a frase onde estavam e o que significam. Guarda uma com o + ou a partir do menu de uma citação.";
+"At Home" = "Em casa";
+"At home: %@" = "Em casa: %@";
+"You have it at home" = "Tens este livro em casa";
+"you have it at home" = "já tens em casa";
+"you have it at home (%@)" = "já tens em casa (%@)";
+"Books you have at home" = "Livros que já tens em casa";
+"New Place…" = "Novo lugar…";
+"Not at Home" = "Não está em casa";
+"Without a Place" = "Sem lugar";
+"Where is it? “Living room, top shelf”" = "Onde está? “Sala, prateleira de cima”";
+"The paper books you have, and which shelf they’re on. Scan their barcodes one after another, or choose At Home in a book’s menu." = "Os livros em papel que tens e em que estante estão. Lê os códigos de barras uns a seguir aos outros, ou escolhe Em casa no menu de um livro.";
+"Scan Books at Home…" = "Ler os livros de casa…";
+"Hold up one book after another; each goes straight on this list" = "Mostra um livro a seguir ao outro; cada um entra logo nesta lista";
+"I have these at home" = "Tenho estes em casa";
+"Where? (optional)" = "Onde? (opcional)";
+"Places" = "Lugares";
+"%@ century" = "Século %@";
+"%@ century BC" = "Século %@ a.C.";
+"%@ BC" = "%@ a.C.";
+"When They Were Written" = "Quando foram escritos";
+"Fetch the Goodreads page of each read book for the year it first came out" = "Ir buscar a página do Goodreads de cada livro lido, para saber o ano em que saiu";
+"From %@, %@, to %@, %@." = "De %1$@, %2$@, a %3$@, %4$@.";
+"Up to %@" = "Até %@";
+"done around %@" = "acabas por volta de %@";
+"%@, done around %@" = "%1$@, acabas por volta de %2$@";
+"To go: %@, %@" = "Por ler: %1$@, %2$@";
+"Go" = "Ir";
+"Reload" = "Recarregar";
+"Select" = "Selecionar";
+"Select several books to move, rate or remove (or ⌘-click one)" = "Selecionar vários livros para mover, avaliar ou remover (ou ⌘-clique num)";
+"Select All" = "Selecionar tudo";
+"Select None" = "Não selecionar nada";
+"Selected" = "Selecionado";
+"Not selected" = "Não selecionado";
+"Selected: %lld" = "Selecionados: %lld";
+"Remove…" = "Remover…";
+"Remove %@ from %@?" = "Remover %1$@ de %2$@?";
+"Removed from %@: %@" = "Removidos de %1$@: %2$@";
+"%lld of %lld done." = "Feitos %1$lld de %2$lld.";
+"Change" = "Mudar";

@@ -105,6 +105,11 @@ final class Preferences: ObservableObject {
         }
     }
 
+    /// Assistants may also read notes, quotes and reviews. Off unless wanted: they're private.
+    @Published var mcpNotes: Bool {
+        didSet { defaults.set(mcpNotes, forKey: MCPTools.notesKey) }
+    }
+
     /// The status bar's Browser button, for troubleshooting. Off unless wanted.
     @Published var showBrowserButton: Bool {
         didSet { defaults.set(showBrowserButton, forKey: Keys.browserButton) }
@@ -239,6 +244,7 @@ final class Preferences: ObservableObject {
         useGoodreadsChallenge = defaults.object(forKey: Keys.useChallenge) as? Bool ?? true
         showBrowserButton = defaults.bool(forKey: Keys.browserButton)
         mcpServer = defaults.bool(forKey: Keys.mcpServer)
+        mcpNotes = defaults.bool(forKey: MCPTools.notesKey)
         syncReadingApps = defaults.bool(forKey: Keys.syncReadingApps)
         notifyPriceDrops = defaults.bool(forKey: Keys.priceDrops)
         notifyKoboConnected = defaults.object(forKey: Keys.koboConnected) as? Bool ?? true
@@ -485,7 +491,7 @@ struct PreferencesView: View {
                 Text("iCloud")
             } footer: {
                 Text(CloudSync.isAvailable
-                     ? String(localized: "Your notes and quotes, letters, progress history, reading time, the books you stopped reading, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads.")
+                     ? String(localized: "Your notes, quotes, words, review drafts and letters, progress history, reading time, the books you stopped reading, lent or have at home, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads.")
                      : String(localized: "Turn on iCloud Drive in System Settings → Apple Account → iCloud to keep your notes, letters and progress in step with your other Macs."))
                     .appFont(size: 11)
                     .foregroundStyle(.secondary)
@@ -553,7 +559,7 @@ struct PreferencesView: View {
             } header: {
                 Text("Backup")
             } footer: {
-                Text("Your notes and quotes, your progress history and the books you stopped reading exist only on this Mac. Save them to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight.")
+                Text("Your notes, quotes, words and review drafts, your progress history and the books you stopped reading, lent or have at home exist only on this Mac. Save them, with a copy of your Goodreads reviews, to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight.")
                     .appFont(size: 11)
                     .foregroundStyle(.secondary)
             }

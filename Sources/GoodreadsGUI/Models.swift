@@ -144,11 +144,12 @@ struct ShelfEntry: Identifiable, Hashable, Codable {
     @TidyName var author: String
     let coverURLString: String?
     var rating: Int?        // 0-5
-    var dateRead: String?
+    var dateRead: String?   // the latest, when there are several
     var dateAdded: String?
     var isbn: String?
     var isbn13: String?
     var progress: Int?      // percent, currently-reading only
+    var readDates: [String]?    // every read, newest first, when more than one
 
     var coverURL: URL? { coverURLString.flatMap(URL.init(string:)) }
 
@@ -178,6 +179,8 @@ enum ShelfSortOrder: String, CaseIterable, Identifiable {
     case rating     = "Rating"
     case dateRead   = "Date Read"
     case dateAdded  = "Date Added"
+    /// Want to Read only: the cheapest price found, see `PriceWatch`.
+    case price      = "Price"
     /// Want to Read only: your own order, see `QueueOrder`.
     case myOrder    = "My Order"
 
@@ -191,16 +194,22 @@ enum ShelfSortOrder: String, CaseIterable, Identifiable {
         case .rating:    return String(localized: "Rating")
         case .dateRead:  return String(localized: "Date Read")
         case .dateAdded: return String(localized: "Date Added")
+        case .price:     return String(localized: "Price")
         case .myOrder:   return String(localized: "My Order")
         }
     }
 
-    func sorted(_ entries: [ShelfEntry]) -> [ShelfEntry] {
+    /// Whether it only makes sense on Want to Read.
+    var isForWantToRead: Bool { self == .myOrder || self == .price }
+
+    func sorted(_ entries: [ShelfEntry], prices: [String: PriceWatch.Offer] = [:]) -> [ShelfEntry] {
         switch self {
         case .asShelved:
             return entries
         case .myOrder:
             return QueueOrder.apply(entries)
+        case .price:
+            return PriceWatch.cheapestFirst(entries, prices)
         case .title:
             return entries.sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
         case .author:

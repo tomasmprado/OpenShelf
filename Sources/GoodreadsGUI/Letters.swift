@@ -104,10 +104,9 @@ struct OnThisDay: Identifiable, Equatable {
     static func find(in entries: [ShelfEntry], today: Date = Date(), calendar: Calendar = .current) -> [OnThisDay] {
         let thisYear = calendar.component(.year, from: today)
         // Only dates with a day: "Mar 2019" says too little.
-        let dated: [(ShelfEntry, Date)] = entries.compactMap { entry in
-            guard let text = entry.dateRead, text.contains(",") || text.count == 10,
-                  let date = Suggestions.parseDate(text) else { return nil }
-            return (entry, date)
+        let dated: [(ShelfEntry, Date)] = entries.flatMap { entry in
+            entry.readDateTexts.filter { $0.contains(",") || $0.count == 10 }
+                .compactMap(Suggestions.parseDate).map { (entry, $0) }
         }
         var result: [OnThisDay] = []
         for year in (thisYear - 30..<thisYear).reversed() {
@@ -141,7 +140,7 @@ struct LettersPane: View {
             VStack(alignment: .leading, spacing: 22) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Letters").appFont(size: 22, weight: .semibold)
+                        Text("Letters").heading(24)
                         Text("Write to yourself about a book; it opens in a year.")
                             .appFont(size: 12).foregroundStyle(.secondary)
                     }
@@ -162,18 +161,12 @@ struct LettersPane: View {
                     }
                 }
                 if box.letters.isEmpty {
-                    VStack(spacing: 8) {
-                        Image(systemName: "envelope").appFont(size: 34).foregroundStyle(.tertiary)
-                        Text("No letters yet. When you finish a book, write a couple of lines — you’ll get them back next year.")
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 20)
+                    EmptyPane(text: String(localized: "No letters yet. When you finish a book, write a couple of lines — you’ll get them back next year."))
+                        .padding(.top, 20)
                 }
             }
-            .padding(18)
-            .frame(maxWidth: 720)
+            .padding(28)
+            .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
         .navigationTitle("Letters")
@@ -186,7 +179,7 @@ struct LettersPane: View {
 
     private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).appFont(size: 15, weight: .semibold)
+            Text(title).heading()
             content()
         }
     }
@@ -199,7 +192,7 @@ struct LettersPane: View {
                     HStack(alignment: .top, spacing: 12) {
                         ForEach(past) { day in
                             VStack(alignment: .leading, spacing: 8) {
-                                Text(yearsAgo(day.year)).appFont(size: 12, weight: .bold).foregroundStyle(Color.accentColor)
+                                Text(yearsAgo(day.year)).appFont(size: 12, weight: .medium).foregroundStyle(Color.rubric)
                                 ForEach(day.finished) { entry in
                                     pastBook(entry, String(localized: "you finished"))
                                 }
@@ -207,12 +200,9 @@ struct LettersPane: View {
                                     pastBook(entry, String(localized: "you were reading"))
                                 }
                             }
-                            .padding(12)
                             .frame(width: 230, alignment: .topLeading)
-                            .glassCard(cornerRadius: 14)
                         }
                     }
-                    .padding(4)
                 }
             }
         }
@@ -226,12 +216,12 @@ struct LettersPane: View {
     private func pastBook(_ entry: ShelfEntry, _ what: String) -> some View {
         Button { model.showBookDetail(entry.asBook) } label: {
             HStack(spacing: 8) {
-                cover(entry.coverURL, width: 26)
+                cover(entry.coverURL, entry.title, width: 28)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(what).appFont(size: 9).foregroundStyle(.secondary)
-                    Text(entry.title).appFont(size: 11, weight: .medium).lineLimit(2)
+                    Text(entry.title).appFont(size: 12, weight: .medium, design: .serif).lineLimit(2)
                     if let rating = entry.rating, rating > 0 {
-                        Text(String(repeating: "★", count: rating)).appFont(size: 9).foregroundStyle(.orange)
+                        Stars(rating: rating, size: 9).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -241,58 +231,48 @@ struct LettersPane: View {
 
     private func openLetter(_ letter: Letter) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            cover(letter.coverURL, width: 44)
+            cover(letter.coverURL, letter.title ?? "", width: 44)
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     if let title = letter.title {
-                        Text(title).appFont(size: 13, weight: .semibold).lineLimit(1)
+                        Text(title).appFont(size: 14, weight: .semibold, design: .serif).lineLimit(1)
                     }
                     if !letter.read {
-                        Text("New").appFont(size: 9, weight: .bold).foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Capsule().fill(Color.accentColor))
+                        Text("New").appFont(size: 11).foregroundStyle(Color.rubric)
                     }
                     Spacer()
                     Text(letter.written.formatted(date: .long, time: .omitted))
                         .appFont(size: 10).foregroundStyle(.secondary)
                 }
                 Text(letter.text)
-                    .font(.system(size: 14, design: .serif))
-                    .italic()
+                    .appFont(size: 15, design: .serif)
+                    .lineSpacing(4)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(14)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.98, green: 0.95, blue: 0.86).opacity(0.18)))
-        .overlay(RoundedRectangle(cornerRadius: 12).stroke(Color.secondary.opacity(0.2)))
+        .padding(.vertical, 8)
         .onAppear { box.markRead(letter) }
         .contextMenu { Button("Delete Letter", role: .destructive) { box.delete(letter) } }
     }
 
     private func sealedLetter(_ letter: Letter) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: "envelope.fill").appFont(size: 22).foregroundStyle(.secondary)
+            Image(systemName: "envelope").appFont(size: 18).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 Text(letter.title.map { String(localized: "About \($0)") } ?? String(localized: "A letter"))
-                    .appFont(size: 12, weight: .medium).lineLimit(1)
+                    .appFont(size: 13, weight: .medium, design: .serif).lineLimit(1)
                 Text("Opens \(letter.opens.formatted(date: .long, time: .omitted)) · \(letter.opens.formatted(.relative(presentation: .named)))")
                     .appFont(size: 11).foregroundStyle(.secondary)
             }
             Spacer()
         }
-        .padding(10)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.07)))
+        .padding(.vertical, 6)
         .contextMenu { Button("Delete Letter", role: .destructive) { box.delete(letter) } }
     }
 
-    private func cover(_ url: URL?, width: CGFloat) -> some View {
-        CachedAsyncImage(url: url) { phase in
-            if case .success(let image) = phase { image.resizable().aspectRatio(contentMode: .fill) }
-            else { RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15)) }
-        }
-        .frame(width: width, height: width * 1.5)
-        .clipShape(RoundedRectangle(cornerRadius: 3))
+    private func cover(_ url: URL?, _ title: String, width: CGFloat) -> some View {
+        BookCover(url: url, title: title, width: width)
     }
 }
 
@@ -314,7 +294,7 @@ struct LetterComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("A letter to yourself").appFont(size: 15, weight: .semibold)
+            Text("A letter to yourself").heading()
             Picker("About", selection: $bookID) {
                 Text("No book in particular").tag("")
                 ForEach(books) { entry in Text(entry.title).tag(entry.bookID) }

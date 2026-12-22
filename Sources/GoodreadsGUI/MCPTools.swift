@@ -148,7 +148,56 @@ enum MCPTools {
         "description": "Shelf: to-read (Want to Read), currently-reading, read, or a custom shelf's name"
     ]
 
-    static var tools: [Tool] { [
+    static let notesKey = "mcpNotes"
+    static var tools: [Tool] { tools(withNotes: UserDefaults.standard.bool(forKey: notesKey)) }
+
+    /// The notes are only offered when Settings → Assistants says so.
+    static func tools(withNotes: Bool) -> [Tool] { withNotes ? libraryTools + [notesTool] : libraryTools }
+
+    private static var notesTool: Tool {
+        Tool(name: "search_notes", title: "Search my notes and quotes",
+             description: "The user's own notes, saved quotes and highlights, and Goodreads reviews, by book. Without a query, the most recently changed books.",
+             properties: ["query": ["type": "string", "description": "Words in a note, quote or review, or a title or author"],
+                          "book_id": bookID,
+                          "limit": ["type": "integer", "description": "Most books to return (default 20, max 200)"]],
+             required: [], readOnly: true) { args in
+            let limit = min(max(args.int("limit") ?? 20, 1), 200)
+            let found = matching(await LibraryModel.shared.markdownItems(), query: args.string("query"), bookID: args.string("book_id"))
+            guard !found.isEmpty else { return "No notes, quotes or reviews match." }
+            return ["total_books": found.count, "books": found.prefix(limit).map { item -> [String: Any] in
+                var row: [String: Any] = ["book_id": item.book.bookID, "title": item.book.title, "author": item.book.author]
+                if !item.book.note.isEmpty { row["note"] = item.book.note }
+                if !item.book.quotes.isEmpty { row["quotes"] = item.book.quotes.map { quote -> [String: Any] in
+                    var line: [String: Any] = ["text": quote.text]
+                    if !quote.detail.page.isEmpty { line["page"] = quote.detail.page }
+                    if !quote.detail.themes.isEmpty { line["themes"] = quote.detail.themes }
+                    return line
+                } }
+                if !item.review.isEmpty { row["my_review"] = item.review }
+                return row
+            }] as [String: Any]
+        }
+    }
+
+    /// Books whose title or author match come whole; others with only the
+    /// quotes, note or review that do.
+    static func matching(_ items: [MarkdownExport.Item], query: String?, bookID: String?) -> [MarkdownExport.Item] {
+        items.filter { bookID == nil || $0.book.bookID == bookID }.compactMap { item in
+            guard let query else { return item }
+            let inReview = item.review.localizedStandardContains(query)
+            if let book = QuoteLibrary.filter([item.book], query).first {
+                let whole = book == item.book
+                return .init(book: book, entry: item.entry, review: whole || inReview ? item.review : "")
+            }
+            guard inReview else { return nil }
+            var book = QuoteBook(bookID: item.book.bookID, title: item.book.title, author: item.book.author,
+                                 coverURL: item.book.coverURL, quotes: [], updated: item.book.updated)
+            book.note = ""
+            return .init(book: book, entry: item.entry, review: item.review)
+        }
+    }
+
+    private static var libraryTools: [Tool] { [
         Tool(name: "list_shelves", title: "List shelves",
              description: "The user's Goodreads shelves with how many books each has.",
              properties: [:], required: [], readOnly: true) { _ in
@@ -204,6 +253,24 @@ enum MCPTools {
             return ["read_this_year": read, "goal": goal,
                     "expected_by_today": ReadingStats.expectedByToday(goal: goal),
                     "ahead_by": read - ReadingStats.expectedByToday(goal: goal)] as [String: Any]
+        },
+        Tool(name: "reading_stats", title: "Reading stats",
+             description: "Totals from the user's Read shelf: books and pages per year, average rating, top authors and genres, and books read more than once.",
+             properties: [:], required: [], readOnly: true) { _ in
+            let model = LibraryModel.shared
+            if model.readingStats == nil { await model.loadStats() }
+            guard let stats = model.readingStats else { throw AppError(verbatim: "The Read shelf hasn’t loaded yet.") }
+            var result: [String: Any] = [
+                "books_read": stats.totalRead, "read_this_year": model.readThisYear, "pages_this_year": stats.pagesThisYear,
+                "books_with_known_pages": stats.booksWithExtras,
+                "by_year": zip(stats.byYear, stats.pagesByYear).map { ["year": $0.year, "books": $0.count, "pages": $1.count] },
+                "books_by_stars": Dictionary(uniqueKeysWithValues: stats.ratingCounts.enumerated().map { (String($0.offset + 1), $0.element) }),
+                "top_authors": stats.topAuthors.map { ["author": $0.author, "books": $0.count] as [String: Any] },
+                "top_genres": stats.topGenres.map { ["genre": $0.genre, "books": $0.count] as [String: Any] },
+                "read_more_than_once": stats.reread.map { ["title": $0.title, "dates": $0.readDateTexts] as [String: Any] }
+            ]
+            if let average = stats.averageRating { result["average_rating"] = (average * 100).rounded() / 100 }
+            return result
         },
         Tool(name: "search_library", title: "Search my library",
              description: "Finds books by title, author or ISBN across all of the user's cached shelves.",
@@ -303,7 +370,7 @@ enum MCPTools {
             return model.status?.text ?? "Updated “\(entry.title)”."
         },
         Tool(name: "mark_read", title: "Mark a book as read",
-             description: "Moves a book to Read with today's date and an optional 1–5 star rating and note.",
+             description: "Moves a book to Read with today's date and an optional 1–5 star rating and note. A book already on Read keeps the date it has.",
              properties: ["book_id": bookID,
                           "rating": ["type": "integer", "minimum": 1, "maximum": 5],
                           "note": ["type": "string", "description": "Optional review/note"]],
@@ -312,7 +379,8 @@ enum MCPTools {
             let id = try args.requiredString("book_id")
             let title = knownTitle(id) ?? id
             await model.finish(bookID: id, title: title, rating: args.int("rating").map { min(max($0, 1), 5) },
-                               dateRead: Date(), note: args.string("note") ?? "")
+                               dateRead: ShelfEntry.finishDate(of: id, read: ShelfCache.read(.read)?.entries ?? []),
+                               note: args.string("note") ?? "")
             try checkStatus(model)
             await model.loadCurrentlyReading(force: true)
             await refresh([.read])
@@ -372,7 +440,8 @@ enum MCPTools {
         var row: [String: Any] = ["book_id": entry.bookID, "title": entry.title, "author": entry.author]
         if let rating = entry.rating, rating > 0 { row["my_rating"] = rating }
         if let progress = entry.progress { row["progress_percent"] = progress }
-        if let date = entry.dateRead, !date.isEmpty { row["date_read"] = date }
+        if let date = entry.readDateTexts.first { row["date_read"] = date }
+        if entry.readDateTexts.count > 1 { row["all_dates_read"] = entry.readDateTexts }
         if let date = entry.dateAdded, !date.isEmpty { row["date_added"] = date }
         if let isbn = entry.isbn13 ?? entry.isbn, !isbn.isEmpty { row["isbn"] = isbn }
         return row

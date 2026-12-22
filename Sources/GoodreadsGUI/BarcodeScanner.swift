@@ -51,6 +51,11 @@ final class BarcodeCamera: NSObject, ObservableObject {
         queue.async { if session.isRunning { session.stopRunning() } }
     }
 
+    /// The next frame as a picture, for `QuoteCaptureSheet`.
+    func capture(_ done: @escaping @MainActor (CGImage) -> Void) {
+        reader.nextFrame { image in Task { @MainActor in done(image) } }
+    }
+
     private func refreshDevices() {
         var types: [AVCaptureDevice.DeviceType] = [.builtInWideAngleCamera]
         if #available(macOS 14, *) {
@@ -122,8 +127,20 @@ private final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBufferD
     let queue = DispatchQueue(label: "barcode-frames")
     var onResult: ((String?, CGRect?) -> Void)?
     private var last = Date.distantPast
+    private var onFrame: (@Sendable (CGImage) -> Void)?     // only touched on `queue`
+
+    func nextFrame(_ done: @escaping @Sendable (CGImage) -> Void) {
+        queue.async { self.onFrame = done }
+    }
 
     func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
+        if let onFrame, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) {
+            let picture = CIImage(cvPixelBuffer: pixels)
+            if let image = CIContext().createCGImage(picture, from: picture.extent) {
+                self.onFrame = nil
+                onFrame(image)
+            }
+        }
         guard Date().timeIntervalSince(last) > 0.12, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         last = Date()
         let request = VNDetectBarcodesRequest()
@@ -138,7 +155,7 @@ private final class FrameReader: NSObject, AVCaptureVideoDataOutputSampleBufferD
 }
 
 /// The camera picture, filling its frame, not mirrored (so the barcode reads the right way).
-private struct CameraPreview: NSViewRepresentable {
+struct CameraPreview: NSViewRepresentable {
     let session: AVCaptureSession
 
     func makeNSView(context: Context) -> PreviewView {
@@ -182,8 +199,14 @@ struct BarcodeScanSheet: View {
         var looking = true
         /// The shelf it's on — already, or just added to.
         var shelf: String?
+        /// Put on the list of books at home, by this sheet.
+        var home = false
         var id: String { isbn }
     }
+
+    /// Every book scanned goes on the list of books at home, at `place`.
+    @State var atHome = false
+    @State private var place = ""
 
     @State private var scanned: [Scanned] = []
     @State private var typed = ""
@@ -208,6 +231,15 @@ struct BarcodeScanSheet: View {
                 .frame(height: 300)
 
             VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Toggle("I have these at home", isOn: $atHome).toggleStyle(.checkbox)
+                    if atHome {
+                        TextField("Where? (optional)", text: $place).textFieldStyle(.roundedBorder)
+                        if !model.homePlaces.isEmpty {
+                            Menu("Places") { ForEach(model.homePlaces, id: \.self) { known in Button(known) { place = known } } }.fixedSize()
+                        }
+                    }
+                }
                 if let latest = scanned.first {
                     latestCard(latest)
                 } else {
@@ -222,7 +254,7 @@ struct BarcodeScanSheet: View {
                     HStack {
                         Text("Scanned before").appFont(size: 11, weight: .semibold).foregroundStyle(.secondary)
                         Spacer()
-                        let pending = scanned.dropFirst().filter { $0.book != nil && $0.shelf == nil }
+                        let pending = scanned.dropFirst().filter { $0.book != nil && $0.shelf == nil && !$0.home }
                         if !pending.isEmpty {
                             Button("Add \(pending.count) to Want to Read") {
                                 Task { for item in pending { await shelve(item, to: .wantToRead) } }
@@ -292,7 +324,7 @@ struct BarcodeScanSheet: View {
 
     private func latestCard(_ item: Scanned) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            cover(item.book?.coverURL).frame(width: 56, height: 84)
+            BookCover(url: item.book?.coverURL, title: item.book?.title ?? "", author: item.book?.author ?? "", width: 56)
             VStack(alignment: .leading, spacing: 4) {
                 if item.looking {
                     HStack(spacing: 6) {
@@ -300,8 +332,12 @@ struct BarcodeScanSheet: View {
                         Text("Looking up \(item.isbn)…").appFont(size: 13)
                     }
                 } else if let book = item.book {
-                    Text(book.title).appFont(size: 14, weight: .semibold).lineLimit(2)
+                    Text(book.title).appFont(size: 14, weight: .semibold, design: .serif).lineLimit(2)
                     Text(book.author).appFont(size: 12).foregroundStyle(.secondary).lineLimit(1)
+                    if let copy = model.ownedCopy(book.goodreadsID ?? book.id, book.title, book.author) {
+                        Label(copy.place.isEmpty ? String(localized: "You have it at home") : String(localized: "At home: \(copy.place)"), systemImage: "house")
+                            .appFont(size: 12).foregroundStyle(item.home ? Color.primary : Color.rubric)
+                    }
                     Spacer(minLength: 2)
                     if let shelf = item.shelf {
                         Label(String(localized: "On \(shelf)"), systemImage: "checkmark.circle.fill")
@@ -326,7 +362,7 @@ struct BarcodeScanSheet: View {
                     }
                 } else {
                     Text("No book found for ISBN \(item.isbn).").appFont(size: 13)
-                    Text("Try typing the title in Search.").appFont(size: 11).foregroundStyle(.secondary)
+                    Text("Scan it again, or type the title in Search.").appFont(size: 11).foregroundStyle(.secondary)
                 }
             }
             Spacer()
@@ -338,11 +374,13 @@ struct BarcodeScanSheet: View {
 
     private func smallRow(_ item: Scanned) -> some View {
         HStack(spacing: 8) {
-            cover(item.book?.coverURL).frame(width: 20, height: 30)
+            BookCover(url: item.book?.coverURL, title: item.book?.title ?? "", width: 20)
             Text(item.book?.title ?? item.isbn).appFont(size: 12).lineLimit(1)
             Spacer()
             if let shelf = item.shelf {
                 Text(shelf).appFont(size: 11).foregroundStyle(.green)
+            } else if item.home {
+                Text("At Home").appFont(size: 11).foregroundStyle(.secondary)
             } else if item.book != nil {
                 Menu("Add") {
                     ForEach(model.shelves) { shelf in
@@ -355,18 +393,6 @@ struct BarcodeScanSheet: View {
         }
     }
 
-    private func cover(_ url: URL?) -> some View {
-        CachedAsyncImage(url: url) { phase in
-            if case .success(let image) = phase {
-                image.resizable().aspectRatio(contentMode: .fill)
-            } else {
-                RoundedRectangle(cornerRadius: 3).fill(Color.secondary.opacity(0.15))
-                    .overlay(Image(systemName: "book.closed").foregroundStyle(.tertiary))
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 3))
-    }
-
     // MARK: Actions
 
     private func addTyped() {
@@ -377,10 +403,12 @@ struct BarcodeScanSheet: View {
 
     private func found(_ isbn: String) {
         // Seen again: bring it back to the top rather than listing it twice.
-        if let index = scanned.firstIndex(where: { $0.isbn == isbn }) {
+        if let index = scanned.firstIndex(where: { $0.isbn == isbn }), scanned[index].looking || scanned[index].book != nil {
             scanned.insert(scanned.remove(at: index), at: 0)
+            Task { await keepAtHome(isbn) }
             return
         }
+        scanned.removeAll { $0.isbn == isbn }       // not found the last time: try again
         NSSound(named: "Tink")?.play()
         withAnimation(.easeOut(duration: 0.25)) { flash = true }
         withAnimation(.easeIn(duration: 0.3).delay(0.15)) { flash = false }
@@ -391,7 +419,14 @@ struct BarcodeScanSheet: View {
             scanned[index].book = result
             scanned[index].looking = false
             scanned[index].shelf = result.flatMap { shelfName(of: $0) }
+            await keepAtHome(isbn)
         }
+    }
+
+    private func keepAtHome(_ isbn: String) async {
+        guard atHome, let book = scanned.first(where: { $0.isbn == isbn })?.book else { return }
+        await model.setAtHome([book], place: place)
+        if let index = scanned.firstIndex(where: { $0.isbn == isbn }) { scanned[index].home = true }
     }
 
     /// The Goodreads edition with this ISBN and its details — from its
@@ -407,6 +442,8 @@ struct BarcodeScanSheet: View {
                         coverURL: book.coverURL ?? about.coverURL, rating: book.rating,
                         publisher: book.publisher ?? about.publisher, isbn: isbn)
         }
+        // Its page didn't load: better to say so than to keep a book without a name.
+        guard !book.title.isEmpty else { return nil }
         book.goodreadsID = bookID
         if book.isbn == nil { book.isbn = isbn }
         return book

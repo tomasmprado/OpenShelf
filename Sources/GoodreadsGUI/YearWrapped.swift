@@ -38,9 +38,7 @@ struct YearWrap: Equatable {
     static func compute(read: [ShelfEntry], extras: [String: BookExtras], year: Int,
                         calendar: Calendar = .current, now: Date = Date()) -> YearWrap {
         let dated = read.compactMap { entry -> (ShelfEntry, Date)? in
-            guard let date = Suggestions.parseDate(entry.dateRead ?? ""),
-                  calendar.component(.year, from: date) == year else { return nil }
-            return (entry, date)
+            entry.dateRead(in: year, calendar: calendar).map { (entry, $0) }
         }.sorted { $0.1 < $1.1 }
         let books = dated.map(\.0)
 
@@ -150,6 +148,7 @@ struct YearWrappedSheet: View {
                     }
                 } else if let current {
                     current.content(model)
+                        .fontDesign(.serif)
                         .id("\(year)-\(index)")
                         .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
                                                 removal: .move(edge: .leading).combined(with: .opacity)))
@@ -160,7 +159,8 @@ struct YearWrappedSheet: View {
                 Spacer()
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Cloth.lettering)
+        .environment(\.colorScheme, .dark)      // the picker and spinner, on cloth
         .frame(width: 560, height: 720)
         .fixedSheetWindow()
         .contentShape(Rectangle())
@@ -223,17 +223,10 @@ struct YearWrappedSheet: View {
 }
 
 private struct Slide {
-    let background: LinearGradient
+    let background: Color
     let content: @MainActor (LibraryModel) -> AnyView
 
-    static let palette: [LinearGradient] = [
-        [Color(red: 0.36, green: 0.22, blue: 0.13), Color(red: 0.75, green: 0.45, blue: 0.2)],
-        [Color(red: 0.12, green: 0.25, blue: 0.45), Color(red: 0.35, green: 0.6, blue: 0.85)],
-        [Color(red: 0.4, green: 0.12, blue: 0.35), Color(red: 0.85, green: 0.35, blue: 0.5)],
-        [Color(red: 0.1, green: 0.35, blue: 0.25), Color(red: 0.35, green: 0.75, blue: 0.5)],
-        [Color(red: 0.25, green: 0.15, blue: 0.5), Color(red: 0.55, green: 0.4, blue: 0.9)],
-        [Color(red: 0.5, green: 0.2, blue: 0.1), Color(red: 0.95, green: 0.55, blue: 0.25)],
-    ].map { LinearGradient(colors: $0, startPoint: .topLeading, endPoint: .bottomTrailing) }
+    static let palette = [Cloth.red, Cloth.navy, Cloth.green, Cloth.ochre]
 
     @MainActor
     static func all(for wrap: YearWrap, countries: [AuthorCountries.Tally] = []) -> [Slide] {
@@ -246,7 +239,7 @@ private struct Slide {
         add { _ in
             VStack(spacing: 18) {
                 CoverMosaic(entries: Array(wrap.books.prefix(12)))
-                Text(verbatim: String(wrap.year)).font(.system(size: 64, weight: .heavy, design: .rounded))
+                Text(verbatim: String(wrap.year)).font(.system(size: 64, weight: .semibold, design: .serif))
                 Text("Your Year in Books").font(.system(size: 24, weight: .semibold))
             }
         }
@@ -269,7 +262,7 @@ private struct Slide {
             add { _ in
                 VStack(spacing: 18) {
                     Text("Your busiest month").font(.system(size: 18)).opacity(0.85)
-                    Text(Calendar.current.monthSymbols[month].capitalized).font(.system(size: 44, weight: .heavy, design: .rounded))
+                    Text(Calendar.current.monthSymbols[month].capitalized).font(.system(size: 44, weight: .semibold, design: .serif))
                     MonthBars(months: wrap.months, highlight: month)
                 }
             }
@@ -278,7 +271,7 @@ private struct Slide {
             add { _ in
                 VStack(spacing: 14) {
                     Text("Your top genre").font(.system(size: 18)).opacity(0.85)
-                    Text(GenreNames.display(genre)).font(.system(size: 44, weight: .heavy, design: .rounded))
+                    Text(GenreNames.display(genre)).font(.system(size: 44, weight: .semibold, design: .serif))
                         .multilineTextAlignment(.center)
                     if wrap.topGenres.count > 1 {
                         Text("then \(wrap.topGenres.dropFirst().map(GenreNames.display).joined(separator: ", "))")
@@ -291,7 +284,7 @@ private struct Slide {
             add { _ in
                 VStack(spacing: 14) {
                     Text("You couldn't get enough of").font(.system(size: 18)).opacity(0.85)
-                    Text(author.name).font(.system(size: 40, weight: .heavy, design: .rounded)).multilineTextAlignment(.center)
+                    Text(author.name).font(.system(size: 40, weight: .semibold, design: .serif)).multilineTextAlignment(.center)
                     Text("\(author.count) books").font(.system(size: 18)).opacity(0.85)
                 }
             }
@@ -300,7 +293,7 @@ private struct Slide {
             add { _ in
                 VStack(spacing: 14) {
                     Text("Your authors came from").font(.system(size: 18)).opacity(0.85)
-                    Text("\(countries.count) countries").font(.system(size: 48, weight: .heavy, design: .rounded))
+                    Text("\(countries.count) countries").font(.system(size: 48, weight: .semibold, design: .serif))
                     Text(countries.prefix(8).map(\.country.flag).joined(separator: " ")).font(.system(size: 34))
                     Text(countries.prefix(3).map { "\($0.country.displayName) (\($0.books))" }.joined(separator: " · "))
                         .font(.system(size: 15)).opacity(0.8)
@@ -319,12 +312,12 @@ private struct Slide {
             add { _ in
                 VStack(spacing: 14) {
                     Text("Your average rating").font(.system(size: 18)).opacity(0.85)
-                    Text(String(format: "%.1f ★", mine)).font(.system(size: 64, weight: .heavy, design: .rounded))
+                    Text("★ " + mine.formatted(.number.precision(.fractionLength(1)))).font(.system(size: 64, weight: .semibold, design: .serif))
                     if let others = wrap.othersAverage {
                         let kinder = mine > others + 0.15, tougher = mine < others - 0.15
-                        Text(kinder ? String(localized: "Kinder than most readers (they gave \(String(format: "%.1f", others)))")
-                             : tougher ? String(localized: "Tougher than most readers (they gave \(String(format: "%.1f", others)))")
-                             : String(localized: "Right in line with everyone else (\(String(format: "%.1f", others)))"))
+                        Text(kinder ? String(localized: "Kinder than most readers (they gave \(others.formatted(.number.precision(.fractionLength(1)))))")
+                             : tougher ? String(localized: "Tougher than most readers (they gave \(others.formatted(.number.precision(.fractionLength(1)))))")
+                             : String(localized: "Right in line with everyone else (\(others.formatted(.number.precision(.fractionLength(1)))))"))
                             .font(.system(size: 16)).opacity(0.85).multilineTextAlignment(.center)
                     }
                 }
@@ -346,16 +339,16 @@ private struct Slide {
             add { _ in
                 VStack(spacing: 10) {
                     BookPick(caption: String(localized: "Highest rated on Goodreads"), entry: best.entry,
-                             detail: String(format: "%.2f ★", best.rating))
+                             detail: "★ " + best.rating.formatted(.number.precision(.fractionLength(2))))
                 }
             }
         }
         if let first = wrap.first {
             add { _ in
                 HStack(alignment: .top, spacing: 28) {
-                    BookPick(caption: String(localized: "Your first"), entry: first, detail: first.dateRead ?? "")
+                    BookPick(caption: String(localized: "Your first"), entry: first, detail: ReadDates.shown(first.dateRead ?? ""))
                     if let last = wrap.last {
-                        BookPick(caption: String(localized: "Your latest"), entry: last, detail: last.dateRead ?? "")
+                        BookPick(caption: String(localized: "Your latest"), entry: last, detail: ReadDates.shown(last.dateRead ?? ""))
                     }
                 }
             }
@@ -370,7 +363,7 @@ private struct Slide {
         }
         add { _ in
             VStack(spacing: 14) {
-                Text("That was your \(String(wrap.year))").font(.system(size: 30, weight: .heavy, design: .rounded))
+                Text("That was your \(String(wrap.year))").font(.system(size: 30, weight: .semibold, design: .serif))
                 Text("\(wrap.books.count) books · \(wrap.pages.formatted()) pages").font(.system(size: 18)).opacity(0.85)
                 Text("Choose Share Card… to save it as an image.").font(.system(size: 14)).opacity(0.7)
             }
@@ -388,7 +381,7 @@ private struct BigNumber: View {
     var body: some View {
         VStack(spacing: 6) {
             Text(caption).font(.system(size: 20)).opacity(0.85)
-            Text("\(shown.formatted())").font(.system(size: 88, weight: .heavy, design: .rounded))
+            Text("\(shown.formatted())").font(.system(size: 88, weight: .semibold, design: .serif))
                 .contentTransition(.numericText())
                 .monospacedDigit()
             Text(unit).font(.system(size: 26, weight: .semibold))
@@ -414,15 +407,15 @@ private struct MonthBars: View {
         HStack(alignment: .bottom, spacing: 6) {
             ForEach(0..<12, id: \.self) { month in
                 VStack(spacing: 4) {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(.white.opacity(month == highlight ? 1 : 0.45))
+                    Rectangle()
+                        .fill(Cloth.lettering.opacity(month == highlight ? 1 : 0.45))
                         .frame(width: 22, height: grown ? max(4, 150 * CGFloat(months[month]) / CGFloat(most)) : 4)
                     Text(Calendar.current.veryShortMonthSymbols[month]).font(.system(size: 10)).opacity(0.75)
                 }
             }
         }
         .frame(height: 175, alignment: .bottom)
-        .onAppear { withAnimation(.spring(response: 0.7, dampingFraction: 0.7).delay(0.15)) { grown = true } }
+        .onAppear { withAnimation(.easeOut(duration: 0.5).delay(0.15)) { grown = true } }
     }
 }
 
@@ -434,16 +427,7 @@ private struct BookPick: View {
     var body: some View {
         VStack(spacing: 10) {
             Text(caption).font(.system(size: 16, weight: .semibold)).opacity(0.85)
-            CachedAsyncImage(url: entry.coverURL) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.15))
-                }
-            }
-            .frame(width: 130, height: 196)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            .shadow(radius: 12, y: 6)
+            BookCover(url: entry.coverURL, title: entry.title, author: entry.author, width: 130)
             Text(entry.title).font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center).lineLimit(3)
                 .frame(width: 170)
             Text(detail).font(.system(size: 13)).opacity(0.8)
@@ -456,22 +440,12 @@ private struct CoverMosaic: View {
     @State private var shown = false
 
     var body: some View {
-        let columns = Array(repeating: GridItem(.fixed(70), spacing: 8), count: min(4, max(entries.count, 1)))
-        LazyVGrid(columns: columns, spacing: 8) {
+        let columns = Array(repeating: GridItem(.fixed(70), spacing: 12), count: min(4, max(entries.count, 1)))
+        LazyVGrid(columns: columns, spacing: 12) {
             ForEach(Array(entries.enumerated()), id: \.element.id) { offset, entry in
-                CachedAsyncImage(url: entry.coverURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.15))
-                    }
-                }
-                .frame(width: 70, height: 105)
-                .clipShape(RoundedRectangle(cornerRadius: 4))
-                .rotationEffect(.degrees(shown ? 0 : Double((offset % 3) - 1) * 8))
-                .offset(y: shown ? 0 : 30)
+                BookCover(url: entry.coverURL, title: entry.title, author: entry.author, width: 70)
                 .opacity(shown ? 1 : 0)
-                .animation(.spring(response: 0.6, dampingFraction: 0.7).delay(Double(offset) * 0.05), value: shown)
+                .animation(.easeOut(duration: 0.4).delay(Double(offset) * 0.05), value: shown)
             }
         }
         .onAppear { shown = true }

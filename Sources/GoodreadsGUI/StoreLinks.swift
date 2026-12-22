@@ -11,7 +11,8 @@ enum StoreLinks {
         var id: String { name }
     }
 
-    static func links(title: String, author: String, region: String? = Locale.current.region?.identifier) -> [Link] {
+    static func links(title: String, author: String, region: String? = Locale.current.region?.identifier,
+                      biblioLED: String = BiblioLED.region) -> [Link] {
         let query = [title, author].filter { !$0.isEmpty }.joined(separator: " ")
         guard !query.isEmpty else { return [] }
         func make(_ name: String, _ symbol: String, _ build: (String) -> String) -> Link? {
@@ -23,6 +24,8 @@ enum StoreLinks {
         if region == "PT" {
             links.append(make("Wook", "cart", { "https://www.wook.pt/pesquisa?keyword=\($0)" }))
             links.append(make("Bertrand", "cart", { "https://www.bertrand.pt/pesquisa/\($0)" }))
+            links.append(BiblioLED.url(title: title, author: author, region: biblioLED)
+                .map { Link(name: "BiblioLED", symbol: "building.columns", url: $0) })
         }
         links.append(make("Amazon", "shippingbox", { "https://\(amazonDomain(region))/s?k=\($0)&i=stripbooks" }))
         links.append(make("Kindle", "ipad", { "https://\(amazonDomain(region))/s?k=\($0)&i=digital-text" }))
@@ -151,6 +154,34 @@ struct StoreLinksView: View {
     }
 }
 
+/// Portugal's public libraries' ebooks and audiobooks, free to borrow with a
+/// library card. Each region has its own site and collection.
+enum BiblioLED {
+    static let regions: [(code: String, name: String)] = [
+        ("ac", "Alentejo Central"), ("al", "Alentejo Litoral"), ("algarve", "Algarve"), ("aa", "Alto Alentejo"),
+        ("am", "Alto Minho"), ("at", "Alto Tâmega e Barroso"), ("aml", "Área Metropolitana de Lisboa"),
+        ("amp", "Área Metropolitana do Porto"), ("ave", "Ave"), ("ba", "Baixo Alentejo"), ("bb", "Beira Baixa"),
+        ("bse", "Beiras e Serra da Estrela"), ("cavado", "Cávado"), ("douro", "Douro"), ("ts", "Douro, Tâmega e Sousa"),
+        ("lt", "Lezíria do Tejo"), ("mt", "Médio Tejo"), ("oeste", "Oeste"), ("madeira", "Região Autónoma da Madeira"),
+        ("acores", "Região Autónoma dos Açores"), ("ra", "Região de Aveiro"), ("rc", "Região de Coimbra"),
+        ("rl", "Região de Leiria"), ("ttm", "Terras de Trás-os-Montes"), ("vdl", "Viseu Dão Lafões"),
+    ]
+
+    static let key = "biblioLEDRegion"
+    static var region: String { UserDefaults.standard.string(forKey: key) ?? "" }
+
+    /// The book in your region's catalogue, or the page to find your library
+    /// when no region is set. The author goes in its own field: in the main
+    /// one the site matches any of the words.
+    static func url(title: String, author: String, region: String) -> URL? {
+        guard regions.contains(where: { $0.code == region }) else { return URL(string: "https://www.biblioled.gov.pt/find_library") }
+        var components = URLComponents(string: "https://\(region).biblioled.gov.pt/resources")
+        components?.queryItems = [URLQueryItem(name: "q", value: title), URLQueryItem(name: "author", value: author)]
+            .filter { $0.value?.isEmpty == false }
+        return components?.url
+    }
+}
+
 /// Your own shops and libraries, as search addresses with placeholders:
 /// {title} (or {bookname}), {author} and {isbn}.
 struct CustomStore: Codable, Identifiable, Equatable, Sendable {
@@ -198,8 +229,23 @@ struct StoresSection: View {
     @State private var stores = CustomStores.all
     @State private var name = ""
     @State private var template = ""
+    @AppStorage(BiblioLED.key) private var biblioLED = ""
 
     var body: some View {
+        if Locale.current.region?.identifier == "PT" {
+            Section {
+                Picker("My library’s region", selection: $biblioLED) {
+                    Text("Not set").tag("")
+                    ForEach(BiblioLED.regions, id: \.code) { Text($0.name).tag($0.code) }
+                }
+            } header: {
+                Text(verbatim: "BiblioLED")
+            } footer: {
+                Text("Free ebooks and audiobooks from Portugal’s public libraries. With your region set, Where to Get It searches its catalogue for the book.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+        }
         Section {
             ForEach(stores) { store in
                 HStack {

@@ -19,9 +19,17 @@ final class LibraryModel: ObservableObject {
     @Published var filter = ""
     @Published var sortOrder: ShelfSortOrder = .asShelved
     @Published var filters = ShelfFilters()
+    /// The cheapest price found for books on Want to Read.
+    @Published var offers: [String: PriceWatch.Offer] = [:]
+    @Published var isCheckingPrices = false
+    /// Books you lent, by Goodreads id.
+    @Published var loans: [String: Loan] = [:]
     /// Page counts and genres, for the genre filter.
     @Published var bookExtras: [String: BookExtras] = [:] {
-        didSet { WidgetBridge.scheduleUpdate() }
+        didSet {
+            WidgetBridge.scheduleUpdate()
+            if bookExtras != oldValue { refreshUpNext() }
+        }
     }
     /// Search: books already on your shelves that match the query.
     @Published var libraryMatches: [LibraryMatch] = []
@@ -80,6 +88,10 @@ final class LibraryModel: ObservableObject {
         case friendProfile
         case authorPage
         case scanBarcode
+        case scanHome
+        case place([Book])
+        case lend(Book)
+        case captureQuote
 
         var id: String {
             switch self {
@@ -97,6 +109,10 @@ final class LibraryModel: ObservableObject {
             case .friendProfile:        return "friendProfile"
             case .authorPage:           return "authorPage"
             case .scanBarcode:          return "scanBarcode"
+            case .scanHome:             return "scanHome"
+            case .place(let books):     return "place-\(books.map(\.id).joined(separator: ","))"
+            case .lend(let book):       return "lend-\(book.id)"
+            case .captureQuote:         return "captureQuote"
             }
         }
     }
@@ -125,7 +141,10 @@ final class LibraryModel: ObservableObject {
     @Published var isLoadingCountries = false
 
     @Published var currentlyReading: [ShelfEntry] = [] {
-        didSet { WidgetBridge.scheduleUpdate() }
+        didSet {
+            WidgetBridge.scheduleUpdate()
+            if currentlyReading != oldValue { refreshUpNext() }
+        }
     }
     /// Progress over time per book id, for finish-date estimates.
     @Published var progressHistory: [String: [ProgressPoint]] = [:] {
@@ -211,7 +230,8 @@ final class LibraryModel: ObservableObject {
         case suggestions        // with Discover and Bingo
         case friends
         case stats
-        case quotes             // notes, quotes and letters
+        case quotes             // notes, quotes, words and letters
+        case atHome             // the paper books you have
         case shelf(String)      // shelf slug
     }
 
@@ -230,11 +250,12 @@ final class LibraryModel: ObservableObject {
 
     /// The parts of the Notes pane.
     enum NotesTab: String, CaseIterable, Identifiable {
-        case notes, letters
+        case notes, words, letters
         var id: String { rawValue }
         var title: String {
             switch self {
             case .notes:   String(localized: "Notes")
+            case .words:   String(localized: "Words")
             case .letters: String(localized: "Letters")
             }
         }
@@ -264,10 +285,24 @@ final class LibraryModel: ObservableObject {
 
     var visibleEntries: [ShelfEntry] {
         let shown = shelfEntries.filter {
-            $0.matches(filter) && filters.matches($0, extras: bookExtras, favouriteAuthors: favouriteAuthors)
+            $0.matches(filter) && filters.matches($0, extras: bookExtras, favouriteAuthors: favouriteAuthors, prices: offers,
+                                                     isAtHome: filters.smart == .atHome && ownedCopy(of: $0) != nil)
         }
-        return filters.ordered(shown, extras: bookExtras) ?? sortOrder.sorted(shown)
+        return filters.ordered(shown, extras: bookExtras, prices: offers) ?? sortOrder.sorted(shown, prices: offers)
     }
+
+    /// The paper books at home, by book id, and `ownedCopy`'s way of finding one.
+    @Published var owned: [String: OwnedBook] = [:]
+    var ownedIndex: [String: OwnedBook] = [:]
+    @Published var words: [String: SavedWord] = [:]
+    /// The Read shelf by the century each book was written in.
+    @Published var centuries: [Century] = []
+    /// When each book in your Want to Read order would be done.
+    @Published var queueDates: [String: Date] = [:]
+    /// What you're reading, then your Want to Read order: the outlines on the year's shelf.
+    @Published var booksToCome: [ShelfEntry] = []
+    /// A change to several books: how many are done, of how many.
+    @Published var batch: (done: Int, total: Int)?
 
     /// For the "By authors you love" smart list, from the Read shelf.
     @Published var favouriteAuthors: Set<String> = []
@@ -322,7 +357,15 @@ final class LibraryModel: ObservableObject {
     func refreshUpNext() {
         let waiting = ShelfCache.read(.wantToRead)?.entries ?? []
         upNext = QueueOrder.upNext(in: waiting)
-        nextVolume = Volumes.nextToRead(read: ShelfCache.read(.read)?.entries ?? [], waiting: waiting).first
+        let read = ShelfCache.read(.read)?.entries ?? []
+        nextVolume = Volumes.nextToRead(read: read, waiting: waiting).first
+        // Only with an order of your own: the shelf's says nothing about what's next.
+        let queue = QueueOrder.saved.isEmpty ? [] : QueueOrder.apply(waiting)
+        booksToCome = currentlyReading.sorted { ($0.progress ?? 0) > ($1.progress ?? 0) } + queue
+        let pages = bookExtras.compactMapValues(\.pages)
+        queueDates = ReadingForecast.pace(read: read, pages: pages).map {
+            ReadingForecast.dates(reading: currentlyReading, queue: queue, pages: pages, pace: $0)
+        } ?? [:]
     }
 
     /// Every cached shelf, re-read from disk at most once a minute.
@@ -591,7 +634,7 @@ final class LibraryModel: ObservableObject {
         status = nil
         filter = ""
         filters = ShelfFilters()
-        if sortOrder == .myOrder, currentShelf?.name != Shelf.wantToRead.name { sortOrder = .asShelved }
+        if sortOrder.isForWantToRead, currentShelf?.name != Shelf.wantToRead.name { sortOrder = .asShelved }
         shelfEntries = []
         cacheNote = nil
 
@@ -610,7 +653,7 @@ final class LibraryModel: ObservableObject {
             await loadFriends()
         case .stats:
             await loadStats()
-        case .search, .quotes:
+        case .search, .quotes, .atHome:
             break
         }
     }
@@ -620,12 +663,18 @@ final class LibraryModel: ObservableObject {
     func refreshAfterReconnect() async {
         guard loggedIn else { await checkSession(); return }
         await sendOutbox()
+        if selection != .suggestions { await reloadPane() }
+    }
+
+    /// ⌘R: what's on screen, from Goodreads again.
+    func reloadPane() async {
         switch selection {
         case .shelf:       await loadShelf(force: true)
         case .home:        await loadCurrentlyReading(force: true)
         case .friends:     await loadFriends(force: true)
         case .stats:       await loadStats(force: true)
-        case .suggestions, .search, .quotes: break
+        case .suggestions: await buildRecommendations(force: true)
+        case .search, .quotes, .atHome: break
         }
     }
 
@@ -869,7 +918,7 @@ final class LibraryModel: ObservableObject {
         }
 
         let known = await BookExtras.all()
-        let missing = entries.filter { known[$0.bookID] == nil }
+        let missing = entries.filter { known[$0.bookID]?.year == nil }
         extrasDone = 0
         extrasTotal = missing.count
 
@@ -1102,7 +1151,9 @@ final class LibraryModel: ObservableObject {
 
     private func performLoad(of shelf: Shelf) async {
         bookExtras = await BookExtras.all()
+        if !isCheckingPrices { offers = PriceWatch.offers(await PriceWatch.saved()) }
         favouriteAuthors = ShelfFilters.favouriteAuthors(in: ShelfCache.read(.read)?.entries ?? [])
+        if shelf.name == Shelf.wantToRead.name { refreshUpNext() }
         if let cached = ShelfCache.read(shelf) {
             shelfEntries = cached.entries
             cacheNote = String(localized: "cached \(ShelfCache.age(cached.fetched))")
@@ -1376,12 +1427,15 @@ final class LibraryModel: ObservableObject {
         status = nil
         defer { busyBookID = nil }
 
+        await EarlierReads.keepIfRereading(bookID)
         do {
             try await sendOrQueue(.finish(bookID: bookID, title: title, rating: rating, dateRead: dateRead, note: note),
                                   queued: ()) {
                 try await ShelfService.finish(bookID: bookID, rating: rating, dateRead: dateRead, note: note)
             }
 
+            await MyReviews.keep([bookID: note])
+            if !note.isEmpty { await ReviewDrafts.store.set(nil, for: bookID) }
             bumpCountIfNew(bookID: bookID, shelf: .read)
             if let current = currentShelf, current.isExclusive, current.name != "read" {
                 shelfEntries.removeAll { $0.bookID == bookID }
@@ -1394,6 +1448,41 @@ final class LibraryModel: ObservableObject {
         } catch {
             status = Status(text: String(localized: "Couldn’t finish “\(title)”: \(error.localizedDescription)"),
                             isError: true)
+        }
+    }
+
+    // MARK: - Several books at once
+
+    /// One change to each of `entries`, one after another, then a single
+    /// report and a single Undo. Stops if you leave the shelf: moving and
+    /// removing act on the one on screen.
+    func forEach(_ entries: [ShelfEntry], done: (Int) -> String, _ change: (ShelfEntry) async -> Void) async {
+        guard batch == nil, let shelf = currentShelf else { return }
+        defer { batch = nil }
+        var undos: [PendingUndo] = []
+        var failures: [String] = []
+        var count = 0
+        for (index, entry) in entries.enumerated() {
+            guard currentShelf?.name == shelf.name else { break }
+            batch = (index, entries.count)
+            pendingUndo = nil
+            await change(entry)
+            if let status, status.isError {
+                failures.append(status.text)
+                if !loggedIn { break }
+            } else {
+                count += 1
+                if let pendingUndo { undos.append(pendingUndo) }
+            }
+        }
+        let left = entries.count - count
+        status = left == 0 ? Status(text: done(count), isError: false)
+            : Status(text: [String(localized: "\(count) of \(entries.count) done."), failures.first].compactMap { $0 }.joined(separator: " "), isError: true)
+        pendingUndo = nil
+        guard !undos.isEmpty else { return }
+        offerUndo(String(localized: "Undo")) { [weak self] in
+            for undo in undos.reversed() { await undo.action() }
+            if self?.currentShelf?.name == shelf.name { await self?.loadShelf(force: true) }
         }
     }
 
@@ -1468,6 +1557,9 @@ final class LibraryModel: ObservableObject {
         progressHistory = await ReadingPace.all()
         abandoned = await AbandonedBooks.all()
         readingLog = await ReadingLog.all()
+        await reloadLoans()
+        await reloadOwned()
+        words = await SavedWord.store.all()
     }
 
     /// Stars only — doesn't touch shelf membership. See `ShelfService.rate`.
@@ -1528,7 +1620,10 @@ final class LibraryModel: ObservableObject {
 
         do {
             let bookID = try await GoodreadsLookup.bookID(for: book)
+            await EarlierReads.keepIfRereading(bookID)
             try await ShelfService.finish(bookID: bookID, rating: rating, dateRead: dateRead, note: note)
+            await MyReviews.keep([bookID: note])
+            if !note.isEmpty { await ReviewDrafts.store.set(nil, for: bookID) }
             bumpCountIfNew(bookID: bookID, shelf: .read)
             let stars = rating.map { String(localized: " at \($0)★") } ?? ""
             status = Status(text: String(localized: "Marked “\(book.title)” read\(stars)."), isError: false)
@@ -1557,7 +1652,8 @@ final class LibraryModel: ObservableObject {
 
         let entries = shelfEntries
         Task {
-            let text = CSVExport.csv(for: entries, shelf: shelf, notes: await BookNotes.all())
+            let text = CSVExport.csv(for: entries, shelf: shelf, notes: await BookNotes.all(),
+                                     reviews: await MyReviews.all())
             report(CSVExport.save(text, suggestedName: "goodreads-\(shelf.name).csv"),
                    successText: { String(localized: "Exported \(entries.count) books to \($0).") })
         }
@@ -1594,9 +1690,10 @@ final class LibraryModel: ObservableObject {
         var lines = [CSVExport.header]
         var total = 0
         let notes = await BookNotes.all()
+        let reviews = await MyReviews.all()
         for (shelf, entries) in rows {
             total += entries.count
-            lines.append(contentsOf: CSVExport.dataLines(for: entries, shelf: shelf, notes: notes))
+            lines.append(contentsOf: CSVExport.dataLines(for: entries, shelf: shelf, notes: notes, reviews: reviews))
         }
         let text = lines.joined(separator: "\n") + "\n"
 

@@ -20,9 +20,7 @@ struct YearSummary: Equatable {
 
     static func compute(read: [ShelfEntry], extras: [String: BookExtras], year: Int,
                         calendar: Calendar = .current) -> YearSummary {
-        let entries = read.filter { entry in
-            Suggestions.parseDate(entry.dateRead ?? "").map { calendar.component(.year, from: $0) } == year
-        }
+        let entries = read.filter { $0.dateRead(in: year, calendar: calendar) != nil }
 
         var pages = 0
         var longest: (ShelfEntry, Int)?
@@ -38,7 +36,7 @@ struct YearSummary: Equatable {
                 genres[genre, default: 0] += 1
             }
             if !entry.author.isEmpty { authors[entry.author, default: 0] += 1 }
-            if let date = Suggestions.parseDate(entry.dateRead ?? "") {
+            if let date = entry.dateRead(in: year, calendar: calendar) {
                 months[calendar.component(.month, from: date) - 1] += 1
             }
         }
@@ -89,7 +87,7 @@ struct YearInReviewSheet: View {
         VStack(spacing: 0) {
             GlassHeader {
                 Text("Your Year in Books")
-                    .font(.system(size: 13, weight: .semibold))
+                    .heading(13)
                 Spacer()
                 let years = YearSummary.years(in: read)
                 if !years.isEmpty {
@@ -167,12 +165,12 @@ struct YearCard: View {
     let covers: [URL: NSImage]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: String(summary.year))
-                    .font(.system(size: 44, weight: .heavy, design: .rounded))
+                    .font(.system(size: 52, weight: .semibold, design: .serif))
                 Text("My Year in Books")
-                    .font(.system(size: 16, weight: .medium))
+                    .font(.system(size: 17, design: .serif))
                     .opacity(0.8)
             }
 
@@ -180,30 +178,29 @@ struct YearCard: View {
                 Text("No books marked read this year yet.")
                     .opacity(0.8)
             } else {
-                HStack(spacing: 12) {
+                HStack(alignment: .top, spacing: 24) {
                     big("\(summary.books)", String(localized: "books"))
                     if summary.pages > 0 { big(summary.pages.formatted(), String(localized: "pages")) }
                     if let average = summary.averageRating {
-                        big(String(format: "%.1f★", average), String(localized: "average"))
+                        big(average.formatted(.number.precision(.fractionLength(1))), String(localized: "average"))
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
-                    if let genre = summary.topGenre { fact("sparkles", String(localized: "Most read genre: \(GenreNames.display(genre))")) }
-                    if let author = summary.topAuthor { fact("person", String(localized: "Favourite author: \(author)")) }
+                    if let genre = summary.topGenre { fact(String(localized: "Most read genre: \(GenreNames.display(genre))")) }
+                    if let author = summary.topAuthor { fact(String(localized: "Favourite author: \(author)")) }
                     if let month = summary.busiestMonth {
-                        fact("calendar", String(localized: "Busiest month: \(Calendar.current.monthSymbols[month])"))
+                        fact(String(localized: "Busiest month: \(Calendar.current.monthSymbols[month])"))
                     }
                     if let longest = summary.longest, let pages = summary.longestPages {
-                        fact("text.book.closed", String(localized: "Longest: \(longest.title) (\(pages) pages)"))
+                        fact(String(localized: "Longest: \(longest.title) (\(pages) pages)"))
                     }
                 }
 
                 if !summary.favourites.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Favourites")
-                            .font(.system(size: 13, weight: .semibold))
-                            .opacity(0.8)
+                            .font(.system(size: 14, weight: .semibold, design: .serif))
                         HStack(alignment: .top, spacing: 10) {
                             ForEach(summary.favourites) { entry in
                                 cover(entry)
@@ -217,30 +214,22 @@ struct YearCard: View {
                 .font(.system(size: 10))
                 .opacity(0.5)
         }
-        .foregroundStyle(.white)
-        .padding(28)
+        .padding(40)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            LinearGradient(colors: [Color(red: 0.36, green: 0.22, blue: 0.13),
-                                    Color(red: 0.62, green: 0.39, blue: 0.20)],
-                           startPoint: .topLeading, endPoint: .bottomTrailing)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 22))
+        .clothCover(Cloth.red)
     }
 
     private func big(_ value: String, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.system(size: 28, weight: .bold, design: .rounded))
-            Text(label).font(.system(size: 11)).opacity(0.75)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(size: 30, weight: .semibold, design: .serif))
+            Text(label).font(.system(size: 12)).opacity(0.75)
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 12).fill(.white.opacity(0.12)))
     }
 
-    private func fact(_ symbol: String, _ text: String) -> some View {
-        Label(text, systemImage: symbol)
-            .font(.system(size: 13))
+    private func fact(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 14, design: .serif))
             .lineLimit(1)
     }
 
@@ -250,15 +239,14 @@ struct YearCard: View {
                 if let url = entry.coverURL, let image = covers[url] {
                     Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
                 } else {
-                    RoundedRectangle(cornerRadius: 4).fill(.white.opacity(0.15))
-                        .overlay(Image(systemName: "book.closed").opacity(0.6))
+                    BookCover(url: nil, title: entry.title, author: entry.author, width: 66)
                 }
             }
-            .frame(width: 70, height: 104)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .frame(width: 66, height: 99)
+            .clipShape(RoundedRectangle(cornerRadius: 2))
             Text(String(repeating: "★", count: entry.rating ?? 0))
                 .font(.system(size: 9))
-                .foregroundStyle(.yellow)
+                .opacity(0.8)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(entry.title))

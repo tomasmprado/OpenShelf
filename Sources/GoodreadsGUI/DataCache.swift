@@ -84,7 +84,9 @@ actor DataCache {
 
     /// Things you wrote or that can't be fetched again — your notes, and
     /// your reading progress over time. Clearing the cache keeps them.
-    static let keptNamespaces: Set<String> = ["notes", "progress-history", "abandoned"]
+    static let keptNamespaces = keptSince36.union(["notes", "progress-history", "abandoned"])
+    /// Not in backups from before 3.6, so restoring one mustn't empty them.
+    static let keptSince36: Set<String> = ["reviews", "loans", "earlier-reads", "quote-details", "review-drafts", "owned", "words"]
 
     /// The kept namespaces' files as they are on disk, for a backup.
     func keptFiles() -> [String: [String: Data]] {
@@ -104,7 +106,7 @@ actor DataCache {
     /// Replaces the kept namespaces with a backup's files. Anything else in
     /// the backup is ignored, and so are names that aren't plain file names.
     func restoreKept(_ files: [String: [String: Data]]) {
-        for namespace in Self.keptNamespaces {
+        for namespace in Self.keptNamespaces where files[namespace] != nil || !Self.keptSince36.contains(namespace) {
             let folder = Self.folder.appendingPathComponent(namespace, isDirectory: true)
             try? FileManager.default.removeItem(at: folder)
             memory = memory.filter { id, _ in !id.hasPrefix("\(namespace)/") }
@@ -145,7 +147,7 @@ actor DataCache {
     }
 
     /// FNV-1a — `hashValue` changes every launch, which would miss the disk cache.
-    private static func stableHash(_ string: String) -> String {
+    static func stableHash(_ string: String) -> String {
         var hash: UInt64 = 0xcbf29ce484222325
         for byte in string.utf8 {
             hash ^= UInt64(byte)
@@ -349,5 +351,18 @@ struct CachedAsyncImage<Content: View>: View {
                     phase = .failure(URLError(.cannotDecodeContentData))
                 }
             }
+    }
+}
+
+/// A `[id: value]` that lives only on this Mac, in one of `DataCache.keptNamespaces`.
+struct KeptStore<T: Codable & Sendable>: Sendable {
+    let namespace: String
+
+    func all() async -> [String: T] {
+        await DataCache.shared.read([String: T].self, namespace, "all", ttl: .infinity)?.value ?? [:]
+    }
+
+    func set(_ value: T?, for id: String) async {
+        await DataCache.shared.modify([String: T].self, namespace, "all", default: [:]) { $0[id] = value }
     }
 }

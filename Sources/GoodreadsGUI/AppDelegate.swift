@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             await InfluenceAtlas.shared.load()
         }
         LetterBox.shared.startDelivering()
+        Task { await LibraryModel.shared.reloadLoans(); await LibraryModel.shared.reloadOwned() }
         // The Soundtrack is gone: forget its Spotify sign-in and settings.
         Keychain.write("", for: "spotify-refresh-token")
         for key in ["spotifyClientID", "soundtrackEnergy"] { UserDefaults.standard.removeObject(forKey: key) }
@@ -53,6 +54,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
                 self.showLibrary()
                 LibraryModel.shared.notesTab = .letters
                 LibraryModel.shared.selection = .quotes
+            }
+            return
+        }
+        if content.categoryIdentifier == Loans.category {
+            let bookID = content.userInfo["bookID"] as? String
+            await MainActor.run {
+                self.showLibrary()
+                if let loan = bookID.flatMap({ LibraryModel.shared.loans[$0] }) { LibraryModel.shared.showBookDetail(loan.asBook) }
             }
             return
         }

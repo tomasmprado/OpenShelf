@@ -193,6 +193,12 @@ extension SyncDataset {
         .cached("notes", BookNote.self, namespace: "notes"),
         .cached("progress", [ProgressPoint].self, namespace: "progress-history", merge: SyncMerge.progressPoints),
         .cached("abandoned", AbandonedBook.self, namespace: "abandoned"),
+        .cached("loans", Loan.self, namespace: "loans"),
+        .cached("earlier-reads", [String].self, namespace: "earlier-reads"),
+        .cached("quote-details", QuoteDetail.self, namespace: "quote-details"),
+        .cached("review-drafts", String.self, namespace: "review-drafts"),
+        .cached("owned", OwnedBook.self, namespace: "owned"),
+        .cached("words", SavedWord.self, namespace: "words"),
         .cachedList("reading-log", ReadingRecord.self, namespace: "reading-log",
                     id: { $0.id.uuidString }, order: { $0.start < $1.start }),
         .cachedList("swipes", SwipeDecision.self, namespace: "swipes",
@@ -246,7 +252,8 @@ extension SyncDataset {
 
     /// The data-cache namespaces above: a change in one starts a sync.
     static let cacheNamespaces: Set<String> = ["notes", "progress-history", "abandoned", "reading-log",
-                                               "swipes", "discover-model"]
+                                               "loans", "earlier-reads", "swipes", "discover-model",
+                                               "quote-details", "review-drafts", "owned", "words"]
 }
 
 // MARK: - Keeping in step
@@ -408,6 +415,9 @@ final class CloudSync: ObservableObject {
         if changed.contains("progress") || changed.contains("abandoned") || changed.contains("reading-log") {
             await model.reloadLocalData()
         }
+        if changed.contains("loans") { await model.reloadLoans() }
+        if changed.contains("owned") { await model.reloadOwned() }
+        if changed.contains("words") { model.words = await SavedWord.store.all() }
         if changed.contains("letters") { LetterBox.shared.reload() }
         if changed.contains("discover-model") { await FeedLearner.shared.reload() }
         if changed.contains("notes") { await SpotlightIndex.refreshNotes() }

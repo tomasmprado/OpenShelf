@@ -16,6 +16,7 @@ struct ContentView: View {
                 case .friends:     FriendsPane(model: model)
                 case .stats:       StatsPane(model: model)
                 case .quotes:      NotesHub(model: model)
+                case .atHome:      AtHomePane(model: model)
                 case .shelf:       ShelfPane(model: model)
                 }
             }
@@ -108,6 +109,14 @@ struct ContentView: View {
                 AuthorPageSheet(model: model)
             case .scanBarcode:
                 BarcodeScanSheet(model: model)
+            case .scanHome:
+                BarcodeScanSheet(model: model, atHome: true)
+            case .place(let books):
+                PlaceSheet(model: model, books: books)
+            case .lend(let book):
+                LendSheet(book: book, bookID: book.goodreadsID ?? book.id)
+            case .captureQuote:
+                QuoteCaptureSheet(model: model)
             }
         }
     }
@@ -117,7 +126,7 @@ struct ContentView: View {
             Label("Home", systemImage: "house")
                 .tag(LibraryModel.Pane.home)
 
-            Label("Suggestions", systemImage: "sparkles")
+            Label("Suggestions", systemImage: "lightbulb")
                 .tag(LibraryModel.Pane.suggestions)
 
             Label("Friends", systemImage: "person.2")
@@ -128,6 +137,9 @@ struct ContentView: View {
 
             NotesSidebarRow()
                 .tag(LibraryModel.Pane.quotes)
+
+            Label("At Home", systemImage: "books.vertical")
+                .tag(LibraryModel.Pane.atHome)
 
             Section("Shelves") {
                 ForEach(model.shelves) { shelf in
@@ -164,7 +176,7 @@ private struct ShelfSidebarRow: View {
         .padding(.horizontal, 4)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(Color.accentColor.opacity(isTargeted ? 0.25 : 0))
+                .fill(Color.rubric.opacity(isTargeted ? 0.25 : 0))
         )
         .dropDestination(for: String.self) { payloads, _ in
             model.drop(payloads, on: shelf)
@@ -219,6 +231,7 @@ private struct NotesHub: View {
         Group {
             switch model.notesTab {
             case .notes:   QuotesPane(model: model)
+            case .words:   WordsPane(model: model)
             case .letters: LettersPane(model: model)
             }
         }
@@ -288,8 +301,8 @@ private struct SuggestionsPane: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.recommendations.isEmpty && model.newReleases.isEmpty && model.seriesProgress.isEmpty {
-                EmptyPane(symbol: model.isBuildingRecommendations ? "hourglass" : "sparkles",
-                          text: model.recommendationNote ?? String(localized: "Nothing to suggest yet."))
+                EmptyPane(text: model.recommendationNote ?? String(localized: "Nothing to suggest yet."),
+                          isLoading: model.isBuildingRecommendations)
             } else {
                 List {
                     if !model.seriesProgress.isEmpty {
@@ -301,12 +314,12 @@ private struct SuggestionsPane: View {
                             if complete > 0 {
                                 Button(showAllSeries ? String(localized: "Hide finished series")
                                                      : String(localized: "Show \(complete) finished series")) { showAllSeries.toggle() }
-                                    .buttonStyle(.link)
+                                    .textLink()
                                     .appFont(size: 11)
                             }
                         } header: {
                             HStack {
-                                Text("Your Series")
+                                Text("Your Series").heading(14)
                                 if model.isLoadingSeries { ProgressView().controlSize(.mini) }
                             }
                         }
@@ -315,18 +328,18 @@ private struct SuggestionsPane: View {
                         Section {
                             ForEach(model.recommendations.prefix(25)) { item in
                                 suggestionRow(Suggestion(book: item.book, reason: item.reason),
-                                              detail: [item.reason, item.communityRating.map { String(format: "%.2f ★", $0) }]
+                                              detail: [item.reason, item.communityRating.map { "★ " + $0.formatted(.number.precision(.fractionLength(2))) }]
                                                 .compactMap { $0 }.joined(separator: " · "))
                             }
                         } header: {
                             HStack {
-                                Text("Picked for You")
+                                Text("Picked for You").heading(14)
                                 if model.isBuildingRecommendations { ProgressView().controlSize(.mini) }
                             }
                         }
                     }
                     if !model.newReleases.isEmpty {
-                        Section("New from Your Authors") {
+                        Section(header: Text("New from Your Authors").heading(14)) {
                             ForEach(model.newReleases) { suggestion in
                                 suggestionRow(suggestion, detail: [suggestion.reason, suggestion.book.publishedDate]
                                     .compactMap { $0 }.joined(separator: " · "))
@@ -433,8 +446,7 @@ private struct FriendsPane: View {
                     .padding(.vertical, 8)
                 }
             } else {
-                EmptyPane(symbol: model.isLoadingFriends ? "hourglass" : "person.2",
-                          text: model.friendsNote ?? String(localized: "No friends found yet."))
+                EmptyPane(text: model.friendsNote ?? String(localized: "No friends found yet."), isLoading: model.isLoadingFriends)
             }
         }
         .navigationTitle("Friends")
@@ -463,15 +475,7 @@ private struct FriendStatusRow: View {
             Task { await model.openFriendProfile(url) }
         } label: {
             HStack(spacing: 10) {
-                CachedAsyncImage(url: friend.avatarURL) { phase in
-                    if case .success(let image) = phase {
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Circle().fill(Color.secondary.opacity(0.15))
-                    }
-                }
-                .frame(width: 30, height: 30)
-                .clipShape(Circle())
+                Avatar(url: friend.avatarURL, name: friend.name, size: 30)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(friend.name)
@@ -498,15 +502,7 @@ private struct FriendStatusRow: View {
                 Spacer(minLength: 8)
 
                 if let cover = friend.statusCoverURL {
-                    CachedAsyncImage(url: cover) { phase in
-                        if case .success(let image) = phase {
-                            image.resizable().aspectRatio(contentMode: .fill)
-                        } else {
-                            Color.secondary.opacity(0.15)
-                        }
-                    }
-                    .frame(width: 24, height: 36)
-                    .clipShape(RoundedRectangle(cornerRadius: 3))
+                    BookCover(url: cover, title: friend.statusBookTitle ?? "", width: 26)
                 }
 
                 Image(systemName: "chevron.right")
@@ -533,15 +529,7 @@ private struct FriendSection: View {
                 Task { await model.openFriendProfile(url) }
             } label: {
                 HStack(spacing: 8) {
-                    CachedAsyncImage(url: group.avatarURL) { phase in
-                        if case .success(let image) = phase {
-                            image.resizable().aspectRatio(contentMode: .fill)
-                        } else {
-                            Circle().fill(Color.secondary.opacity(0.15))
-                        }
-                    }
-                    .frame(width: 30, height: 30)
-                    .clipShape(Circle())
+                    Avatar(url: group.avatarURL, name: group.name, size: 30)
 
                     Text(group.name)
                         .appFont(size: 13, weight: .semibold)
@@ -585,26 +573,12 @@ private struct FriendActivityRow: View {
 
     private var content: some View {
         HStack(alignment: .top, spacing: 10) {
-            Group {
-                if let cover = item.coverURL {
-                    CachedAsyncImage(url: cover) { phase in
-                        if case .success(let image) = phase {
-                            image.resizable().aspectRatio(contentMode: .fill)
-                        } else {
-                            Color.secondary.opacity(0.15)
-                        }
-                    }
-                } else {
-                    Color.secondary.opacity(0.15)
-                }
-            }
-            .frame(width: 30, height: 44)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
+            BookCover(url: item.coverURL, title: item.bookTitle ?? "", width: 30)
 
             VStack(alignment: .leading, spacing: 2) {
                 if let title = item.bookTitle {
                     Text(title)
-                        .appFont(size: 12, weight: .medium)
+                        .appFont(size: 13, weight: .medium, design: .serif)
                 }
 
                 HStack(spacing: 5) {
@@ -612,10 +586,7 @@ private struct FriendActivityRow: View {
                         .appFont(size: 10)
                         .foregroundStyle(.tertiary)
                     if let rating = item.rating {
-                        Text(String(repeating: "★", count: rating))
-                            .appFont(size: 10)
-                            .foregroundStyle(.yellow)
-                            .accessibilityLabel(Text("\(rating) stars"))
+                        Stars(rating: rating).foregroundStyle(.secondary)
                     }
                 }
 
@@ -640,8 +611,7 @@ private struct FriendProfileSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             GlassHeader {
-                Text("Profile")
-                    .appFont(size: 13, weight: .semibold)
+                Text("Profile").heading(13)
                 Spacer()
                 Button("Close") { dismiss() }
                     .keyboardShortcut(.defaultAction)
@@ -649,26 +619,18 @@ private struct FriendProfileSheet: View {
             }
 
             if model.isLoadingFriendProfile {
-                EmptyPane(symbol: "hourglass", text: String(localized: "Loading…"))
+                EmptyPane(text: String(localized: "Loading…"), isLoading: true)
             } else if let error = model.friendProfileError {
-                EmptyPane(symbol: "exclamationmark.triangle", text: error)
+                EmptyPane(text: error)
             } else if let profile = model.friendProfile {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack(spacing: 12) {
-                            CachedAsyncImage(url: profile.avatarURL) { phase in
-                                if case .success(let image) = phase {
-                                    image.resizable().aspectRatio(contentMode: .fill)
-                                } else {
-                                    Circle().fill(Color.secondary.opacity(0.15))
-                                }
-                            }
-                            .frame(width: 64, height: 64)
-                            .clipShape(Circle())
+                            Avatar(url: profile.avatarURL, name: profile.name, size: 64)
 
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(profile.name)
-                                    .appFont(size: 16, weight: .semibold)
+                                    .heading(20)
                                 if let stats = profile.stats {
                                     Text(GoodreadsFriends.cleanStats(stats))
                                         .appFont(size: 12)
@@ -677,7 +639,7 @@ private struct FriendProfileSheet: View {
                                 if let url = model.friendProfileURL {
                                     Button("Open on Goodreads") { NSWorkspace.shared.open(url) }
                                         .appFont(size: 11)
-                                        .buttonStyle(.link)
+                                        .textLink()
                                 }
                             }
                         }
@@ -698,7 +660,7 @@ private struct FriendProfileSheet: View {
                                     .appFont(size: 11)
                             }
                             .buttonStyle(.bordered)
-                            .tint(model.tasteComparison != nil && model.friendShelf == nil ? .accentColor : .secondary)
+                            .tint(model.tasteComparison != nil && model.friendShelf == nil ? .rubric : .secondary)
                             .disabled(model.isComparingTastes)
                             if model.isComparingTastes { ProgressView().controlSize(.small) }
                             if let error = model.tasteError {
@@ -714,9 +676,7 @@ private struct FriendProfileSheet: View {
                                 model.showBookDetail(entry.asBook)
                             }
                         } else if !profile.activity.isEmpty {
-                            Text("Recent Activity")
-                                .appFont(size: 12, weight: .semibold)
-                                .foregroundStyle(.secondary)
+                            Text("Recent Activity").heading(14)
 
                             VStack(spacing: 0) {
                                 ForEach(profile.activity.prefix(20)) { item in
@@ -742,9 +702,7 @@ private struct FriendCollectionsPicker: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Collections")
-                .appFont(size: 12, weight: .semibold)
-                .foregroundStyle(.secondary)
+            Text("Collections").heading(14)
 
             HStack(spacing: 8) {
                 ForEach(Shelf.builtIn) { shelf in
@@ -756,7 +714,7 @@ private struct FriendCollectionsPicker: View {
                             .appFont(size: 11)
                     }
                     .buttonStyle(.bordered)
-                    .tint(isSelected ? .accentColor : .secondary)
+                    .tint(isSelected ? .rubric : .secondary)
                 }
             }
         }
@@ -772,16 +730,14 @@ private struct FriendShelfContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(model.friendShelf?.title ?? "")
-                    .appFont(size: 12, weight: .semibold)
-                    .foregroundStyle(.secondary)
+                Text(model.friendShelf?.title ?? "").heading(14)
                 if model.isLoadingFriendShelf {
                     ProgressView().controlSize(.small)
                 }
                 Spacer()
                 Button("Close") { model.closeFriendShelf() }
                     .appFont(size: 11)
-                    .buttonStyle(.link)
+                    .textLink()
             }
 
             if let error = model.friendShelfError {
@@ -799,7 +755,7 @@ private struct FriendShelfContent: View {
                             title: entry.title,
                             author: entry.author,
                             cover: entry.coverURL,
-                            detail: entry.dateRead.map { String(localized: "read \($0)") },
+                            detail: entry.dateRead.map { String(localized: "read \(ReadDates.shown($0))") },
                             stars: entry.rating,
                             isBusy: false,
                             onOpen: { model.showBookDetail(entry.asBook) }
@@ -824,8 +780,7 @@ private struct AuthorPageSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             GlassHeader {
-                Text("Author")
-                    .appFont(size: 13, weight: .semibold)
+                Text("Author").heading(13)
                 Spacer()
                 Button("Close") { dismiss() }
                     .keyboardShortcut(.defaultAction)
@@ -833,26 +788,18 @@ private struct AuthorPageSheet: View {
             }
 
             if model.isLoadingAuthorPage {
-                EmptyPane(symbol: "hourglass", text: String(localized: "Loading…"))
+                EmptyPane(text: String(localized: "Loading…"), isLoading: true)
             } else if let error = model.authorPageError {
-                EmptyPane(symbol: "exclamationmark.triangle", text: error)
+                EmptyPane(text: error)
             } else if let author = model.authorPage {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack(alignment: .top, spacing: 14) {
-                            CachedAsyncImage(url: author.photoURL) { phase in
-                                if case .success(let image) = phase {
-                                    image.resizable().aspectRatio(contentMode: .fill)
-                                } else {
-                                    Circle().fill(Color.secondary.opacity(0.15))
-                                }
-                            }
-                            .frame(width: 80, height: 80)
-                            .clipShape(Circle())
+                            Avatar(url: author.photoURL, name: author.name, size: 80)
 
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(author.name)
-                                    .appFont(size: 17, weight: .semibold)
+                                    .heading(22)
                                 if let born = author.born {
                                     Text(author.birthplace.map { String(localized: "Born \(born) in \($0)") } ?? String(localized: "Born \(born)"))
                                         .appFont(size: 12)
@@ -886,12 +833,12 @@ private struct AuthorPageSheet: View {
                                     if let website = author.website {
                                         Button("Website") { NSWorkspace.shared.open(website) }
                                             .appFont(size: 11)
-                                            .buttonStyle(.link)
+                                            .textLink()
                                     }
                                     if let url = model.authorPageURL {
                                         Button("Open on Goodreads") { NSWorkspace.shared.open(url) }
                                             .appFont(size: 11)
-                                            .buttonStyle(.link)
+                                            .textLink()
                                     }
                                     WikipediaLink(name: author.name)
                                 }
@@ -904,7 +851,7 @@ private struct AuthorPageSheet: View {
 
                         if let influences = author.influences, !influences.isEmpty {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text("Influences").appFont(size: 12, weight: .semibold).foregroundStyle(.secondary)
+                                Text("Influences").heading(14)
                                 Text(influences).appFont(size: 12).foregroundStyle(.secondary)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -916,9 +863,9 @@ private struct AuthorPageSheet: View {
 
                         if let quotes = author.quotes, !quotes.isEmpty {
                             VStack(alignment: .leading, spacing: 8) {
-                                Text("Quotes").appFont(size: 12, weight: .semibold).foregroundStyle(.secondary)
+                                Text("Quotes").heading(14)
                                 ForEach(quotes, id: \.self) { quote in
-                                    Text(quote).appFont(size: 12, italic: true).textSelection(.enabled)
+                                    Text(quote).appFont(size: 14, design: .serif).lineSpacing(3).textSelection(.enabled)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -926,9 +873,7 @@ private struct AuthorPageSheet: View {
 
                         if !author.books.isEmpty {
                             Divider()
-                            Text("Books")
-                                .appFont(size: 12, weight: .semibold)
-                                .foregroundStyle(.secondary)
+                            Text("Books").heading(14)
 
                             ForEach(author.books) { book in
                                 Button {
@@ -938,25 +883,11 @@ private struct AuthorPageSheet: View {
                                     ))
                                 } label: {
                                     HStack(spacing: 10) {
-                                        Group {
-                                            if let cover = book.coverURL {
-                                                CachedAsyncImage(url: cover) { phase in
-                                                    if case .success(let image) = phase {
-                                                        image.resizable().aspectRatio(contentMode: .fill)
-                                                    } else {
-                                                        Color.secondary.opacity(0.15)
-                                                    }
-                                                }
-                                            } else {
-                                                Color.secondary.opacity(0.15)
-                                            }
-                                        }
-                                        .frame(width: 30, height: 44)
-                                        .clipShape(RoundedRectangle(cornerRadius: 3))
+                                        BookCover(url: book.coverURL, title: book.title, author: author.name, width: 30)
 
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(book.title)
-                                                .appFont(size: 12, weight: .medium)
+                                                .appFont(size: 13, weight: .medium, design: .serif)
                                                 .foregroundStyle(.primary)
                                             if let line = book.ratingLine {
                                                 Text(line)
@@ -1066,12 +997,11 @@ private struct SearchPane: View {
                 .glassGroup()
 
             if model.results.isEmpty && model.libraryMatches.isEmpty {
-                EmptyPane(symbol: "books.vertical",
-                          text: String(localized: "Search for a book, then add it to a shelf."))
+                EmptyPane(text: String(localized: "Search for a book, then add it to a shelf."))
             } else {
                 List {
                     if !model.libraryMatches.isEmpty {
-                        Section("On Your Shelves") {
+                        Section(header: Text("On Your Shelves").heading(14)) {
                             ForEach(model.libraryMatches) { match in
                                 BookRow(
                                     title: match.entry.title,
@@ -1089,7 +1019,7 @@ private struct SearchPane: View {
                         }
                     }
                     if !model.results.isEmpty {
-                        Section("Goodreads") {
+                        Section(header: Text("Goodreads").heading(14)) {
                             ForEach(model.results) { book in
                                 BookRow(
                                     title: book.title,
@@ -1135,11 +1065,16 @@ private struct ShelfPane: View {
     @AppStorage("shelfLayout") private var layout = "list"
     @State private var picking = false
     @State private var quickRating = false
+    @State private var selecting = false
+    /// The rows ticked, by `ShelfItem.id`.
+    @State private var picked: Set<String> = []
+    @State private var confirmingRemoval = false
 
     private var isReadingNow: Bool { model.currentShelf?.name == Shelf.currentlyReading.name }
+    private var isWantToRead: Bool { model.currentShelf?.name == Shelf.wantToRead.name }
 
     /// The bookcase isn't offered for what you're reading now.
-    private var shownLayout: String { layout == "spines" && isReadingNow ? "list" : layout }
+    private var shownLayout: String { layout == "spines" && (isReadingNow || selecting) ? "list" : layout }
 
     /// How many of each work's volumes you've read, of those on your shelves.
     @State private var volumeCounts: [String: Volumes.Count] = [:]
@@ -1169,6 +1104,73 @@ private struct ShelfPane: View {
         volumeCounts = Volumes.counts(read: read, all: all)
     }
 
+    private var pickedEntries: [ShelfEntry] { items.filter { picked.contains($0.id) }.flatMap(\.volumes) }
+
+    /// A click opens the book, or ticks it while selecting; ⌘-click starts selecting.
+    private func click(_ item: ShelfItem) {
+        guard selecting || NSEvent.modifierFlags.contains(.command) else { return model.showBookDetail(item.volumes[0].asBook) }
+        selecting = true
+        picked.formSymmetricDifference([item.id])
+    }
+
+    private func change(_ done: @escaping (Int) -> String, _ action: @escaping (ShelfEntry) async -> Void) {
+        let entries = pickedEntries
+        Task {
+            await model.forEach(entries, done: done, action)
+            picked = []
+            if model.status?.isError != true { selecting = false }
+        }
+    }
+
+    private static func books(_ count: Int) -> String { String(localized: "\(count) books") }
+
+    /// What to do with the books ticked.
+    private var selectionBar: some View {
+        let entries = pickedEntries
+        return HStack(spacing: 12) {
+            if let batch = model.batch {
+                ProgressView(value: Double(batch.done), total: Double(batch.total)).frame(width: 140)
+                Text("\(batch.done) of \(batch.total)").appFont(size: 12).monospacedDigit().foregroundStyle(.secondary)
+                Spacer()
+            } else {
+                Text("Selected: \(entries.count)").appFont(size: 13, design: .serif)
+                Button(picked.count < items.count ? String(localized: "Select All") : String(localized: "Select None")) {
+                    picked = picked.count < items.count ? Set(items.map(\.id)) : []
+                }
+                .textLink()
+                Spacer()
+                Group {
+                    Menu("Move to") {
+                        ForEach(model.shelves.filter { $0.name != model.currentShelf?.name }) { shelf in
+                            Button(shelf.title) {
+                                change({ "\(Self.books($0)) → \(shelf.title)" }) { await model.move($0, to: shelf) }
+                            }
+                        }
+                    }
+                    Menu("Rate") {
+                        ForEach((1...5).reversed(), id: \.self) { stars in
+                            Button("\(stars) ★ — \(StarPicker.phrase(stars))") {
+                                change({ "\(Self.books($0)) · \(stars)★" }) { await model.rate($0, stars: stars) }
+                            }
+                        }
+                    }
+                    AtHomeMenu(model: model, books: entries.map(\.asBook)) { model.activeSheet = .place(entries.map(\.asBook)) }
+                    Button("Remove…", role: .destructive) { confirmingRemoval = true }
+                }
+                .fixedSize()
+                .disabled(entries.isEmpty)
+                Button("Done") { selecting = false }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .confirmationDialog("Remove \(Self.books(entries.count)) from \(model.currentShelf?.title ?? "")?", isPresented: $confirmingRemoval) {
+            Button("Remove from Shelf", role: .destructive) {
+                let shelf = model.currentShelf?.title ?? ""
+                change({ String(localized: "Removed from \(shelf): \(Self.books($0))") }) { await model.remove($0) }
+            }
+        }
+    }
+
     /// A work in volumes gets each volume's actions in its own submenu.
     @ViewBuilder
     private func itemActions(_ item: ShelfItem) -> some View {
@@ -1184,30 +1186,25 @@ private struct ShelfPane: View {
     var body: some View {
         VStack(spacing: 0) {
             if model.visibleEntries.isEmpty {
-                EmptyPane(
-                    symbol: model.isLoadingShelf ? "hourglass" : "tray",
-                    text: emptyText
-                )
+                EmptyPane(text: emptyText, isLoading: model.isLoadingShelf)
             } else if shownLayout == "spines" {
                 BookshelfView(model: model, items: items, badge: badge) { item in
                     itemActions(item)
                 }
             } else if shownLayout == "grid" {
                 ScrollView {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 16, alignment: .top)],
-                              spacing: 18) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 24, alignment: .top)],
+                              spacing: 28) {
                         ForEach(items) { item in
                             CoverTile(entry: item.entry, isBusy: item.volumes.contains { model.busyBookID == $0.bookID },
-                                      badge: badge(item)) {
-                                model.showBookDetail(item.volumes[0].asBook)
-                            }
+                                      badge: badge(item), picked: selecting ? picked.contains(item.id) : nil) { click(item) }
                             .contextMenu { itemActions(item) }
                             .draggable(LibraryModel.dragPrefix + item.entry.id) {
                                 Label(item.entry.title, systemImage: "book.closed").padding(6)
                             }
                         }
                     }
-                    .padding(16)
+                    .padding(24)
                 }
             } else {
                 List {
@@ -1219,8 +1216,9 @@ private struct ShelfPane: View {
                             detail: detailLine(item.entry),
                             stars: item.entry.rating,
                             isBusy: item.volumes.contains { model.busyBookID == $0.bookID },
-                            onOpen: { model.showBookDetail(item.volumes[0].asBook) },
-                            badge: badge(item)
+                            onOpen: { click(item) },
+                            badge: badge(item),
+                            picked: selecting ? picked.contains(item.id) : nil
                         ) {
                             itemActions(item)
                         }
@@ -1232,6 +1230,10 @@ private struct ShelfPane: View {
                     .onMove(perform: model.canReorder ? { model.moveInQueue(from: $0, to: $1) } : nil)
                 }
                 .listStyle(.inset)
+            }
+            if selecting {
+                Divider()
+                selectionBar
             }
             if model.sortOrder == .myOrder && !model.canReorder && !model.visibleEntries.isEmpty {
                 Divider()
@@ -1248,6 +1250,8 @@ private struct ShelfPane: View {
             ImageMemoryCache.shared.prefetch(model.visibleEntries.prefix(40).compactMap(\.coverURL))
         }
         .task(id: model.shelfEntries) { countVolumes() }
+        .onChange(of: selecting) { if !$0 { picked = [] } }
+        .onChange(of: model.selection) { _ in selecting = false }
         .toolbar { toolbarContent }
         .sheet(isPresented: $picking) { PickForMeSheet(model: model, candidates: model.visibleEntries) }
         .sheet(isPresented: $quickRating) {
@@ -1280,10 +1284,14 @@ private struct ShelfPane: View {
 
             filterMenu
 
+            Toggle(isOn: $selecting) { Label("Select", systemImage: "checkmark.circle") }
+                .help("Select several books to move, rate or remove (or ⌘-click one)")
+                .disabled(model.visibleEntries.isEmpty || model.batch != nil)
+
             Menu {
                 Picker("Sort", selection: $model.sortOrder) {
                     ForEach(ShelfSortOrder.allCases.filter {
-                        $0 != .myOrder || model.currentShelf?.name == Shelf.wantToRead.name
+                        !$0.isForWantToRead || model.currentShelf?.name == Shelf.wantToRead.name
                     }) { order in
                         Text(order.title).tag(order)
                     }
@@ -1327,7 +1335,13 @@ private struct ShelfPane: View {
     private var filterMenu: some View {
         Menu {
             Picker("Show", selection: $model.filters.smart) {
-                ForEach(ShelfFilters.SmartList.allCases) { Text($0.title).tag($0) }
+                ForEach(ShelfFilters.SmartList.allCases.filter { $0 != .cheap || isWantToRead }) { Text($0.title).tag($0) }
+            }
+            if isWantToRead {
+                Button(model.isCheckingPrices ? String(localized: "Checking prices…") : String(localized: "Check Prices Now")) {
+                    Task { await PriceWatch.check(asked: true) }
+                }
+                .disabled(model.isCheckingPrices)
             }
             if model.filters.smart.needsBookPages, !model.shelfEntriesMissingPages.isEmpty {
                 Button(model.isFillingExtras
@@ -1377,6 +1391,10 @@ private struct ShelfPane: View {
                 ? String(localized: "Reading book pages… \(model.extrasDone) of \(model.extrasTotal)")
                 : String(localized: "This list needs page counts and ratings. Choose Filter → Get page counts and ratings.")
         }
+        if model.filters.smart == .cheap, model.offers.isEmpty {
+            return model.isCheckingPrices ? String(localized: "Checking prices…")
+                : String(localized: "No prices yet. Choose Filter → Check Prices Now.")
+        }
         if model.filters.isActive { return String(localized: "No books match these filters.") }
         if !model.filter.isEmpty { return String(localized: "Nothing matches “\(model.filter)”.") }
         return String(localized: "Nothing here yet.")
@@ -1385,7 +1403,20 @@ private struct ShelfPane: View {
     private func detailLine(_ entry: ShelfEntry) -> String? {
         var bits: [String] = []
         if let progress = entry.progress { bits.append("\(progress)%") }
-        if let date = entry.dateRead, !date.isEmpty { bits.append(String(localized: "read \(date)")) }
+        if let date = entry.readDateTexts.first {
+            let times = entry.readDateTexts.count
+            bits.append(String(localized: "read \(ReadDates.shown(date))") + (times > 1 ? " (\(times)×)" : ""))
+        }
+        if isWantToRead, let offer = model.offers[entry.bookID] {
+            bits.append(String(localized: "\(offer.price.formatted) at \(offer.store)"))
+        }
+        if let loan = model.loans[entry.bookID] { bits.append(String(localized: "lent to \(loan.person)")) }
+        if isWantToRead, let copy = model.ownedCopy(of: entry) {
+            bits.append(copy.place.isEmpty ? String(localized: "you have it at home") : String(localized: "you have it at home (\(copy.place))"))
+        }
+        if model.sortOrder == .myOrder, let date = model.queueDates[entry.bookID] {
+            bits.append(String(localized: "done around \(LibraryModel.shortDate(date))"))
+        }
         return bits.isEmpty ? nil : bits.joined(separator: " · ")
     }
 
@@ -1438,6 +1469,15 @@ private struct ShelfPane: View {
                 BookFiles.openInAppleBooks(file, bookID: entry.bookID, title: entry.title, author: entry.author)
             }
         }
+        if let loan = model.loans[entry.bookID] {
+            Button("Back from \(loan.person)") { Task { await model.setLoan(nil, for: entry.bookID) } }
+        } else {
+            Button("Lend…") { model.activeSheet = .lend(entry.asBook) }
+        }
+        AtHomeMenu(model: model, books: [entry.asBook]) { model.activeSheet = .place([entry.asBook]) }
+        if isWantToRead, let offer = model.offers[entry.bookID] {
+            Button("Open at \(offer.store)") { NSWorkspace.shared.open(offer.price.url) }
+        }
         Button("Open on Goodreads") { model.openOnGoodreads(bookID: entry.bookID) }
         if let url = LibraryModel.goodreadsURL(bookID: entry.bookID) {
             ShareLink(item: url, subject: Text(entry.title),
@@ -1463,58 +1503,45 @@ private struct CoverTile: View {
     let entry: ShelfEntry
     let isBusy: Bool
     var badge: String? = nil
+    /// Ticked or not, while selecting; nil otherwise.
+    var picked: Bool? = nil
     let open: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Button(action: open) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(Color.secondary.opacity(0.15))
-                        .overlay(Image(systemName: "book.closed").foregroundStyle(.tertiary))
-                    if let cover = entry.coverURL {
-                        CachedAsyncImage(url: cover) { phase in
-                            if case .success(let image) = phase {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            }
+                BookCover(url: entry.coverURL, title: entry.title, author: entry.author, width: 112)
+                    .overlay { if isBusy { ProgressView().controlSize(.small) } }
+                    .overlay(alignment: .bottomTrailing) {
+                        if let picked { PickMark(picked: picked).padding(6).background(Circle().fill(.background).padding(5)) }
+                    }
+                    .opacity(picked == false ? 0.6 : 1)
+                    .overlay(alignment: .topTrailing) {
+                        if let badge {
+                            Text(badge)
+                                .appFont(size: 10, weight: .semibold)
+                                .monospacedDigit()
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .glassCapsule()
+                                .padding(5)
+                                .help("Volumes read, of the volumes on your shelves")
                         }
                     }
-                    if isBusy {
-                        ProgressView().controlSize(.small)
-                    }
-                }
-                .frame(width: 112, height: 166)
-                .clipShape(RoundedRectangle(cornerRadius: 5))
-                .overlay(alignment: .topTrailing) {
-                    if let badge {
-                        Text(badge)
-                            .appFont(size: 10, weight: .bold)
-                            .monospacedDigit()
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .glassCapsule()
-                            .padding(5)
-                            .help("Volumes read, of the volumes on your shelves")
-                    }
-                }
-                .shadow(color: .black.opacity(0.15), radius: 3, y: 2)
             }
             .buttonStyle(.plain)
 
             Text(entry.title)
-                .appFont(size: 11, weight: .medium)
+                .appFont(size: 12, weight: .medium, design: .serif)
                 .lineLimit(2)
+                .padding(.top, 3)
             Text(entry.author)
-                .appFont(size: 10)
+                .appFont(size: 11)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             if let stars = entry.rating, stars > 0 {
-                Text(String(repeating: "★", count: stars))
-                    .appFont(size: 9)
-                    .foregroundStyle(.yellow)
-                    .accessibilityLabel(Text("\(stars) stars"))
+                Stars(rating: stars, size: 9).foregroundStyle(.secondary)
             } else if let progress = entry.progress {
-                ProgressView(value: Double(progress), total: 100)
-                    .accessibilityLabel(Text("Progress"))
+                ProgressLine(percent: progress)
             }
         }
         .frame(width: 112, alignment: .leading)
@@ -1523,193 +1550,36 @@ private struct CoverTile: View {
     }
 }
 
-// MARK: - Currently Reading carousel
-
-struct CurrentlyReadingCarousel: View {
-    @ObservedObject var model: LibraryModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("Currently Reading")
-                    .appFont(size: 13, weight: .semibold)
-                if model.isLoadingCurrentlyReading {
-                    ProgressView().controlSize(.small)
-                }
-            }
-            .padding(.horizontal, 14)
-
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(model.currentlyReading) { entry in
-                        CurrentlyReadingCard(entry: entry, isBusy: model.busyBookID == entry.bookID,
-                                             finishEstimate: model.finishEstimate(for: entry),
-                                             pages: model.pages(for: entry),
-                                             friends: model.friendsReading(entry.bookID)) {
-                            model.activeSheet = .progress(entry)
-                        } onOpenDetail: {
-                            model.showBookDetail(entry.asBook)
-                        }
-                        .contextMenu {
-                            Button("Update Progress…") { model.activeSheet = .progress(entry) }
-                            Button("Mark Read & Rate…") { model.activeSheet = .finish(entry) }
-                            Button("Stop Reading…") { model.activeSheet = .abandon(entry) }
-                            Divider()
-                            Button("View Details…") { model.showBookDetail(entry.asBook) }
-                        }
-                    }
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 6)
-                .glassGroup(spacing: 12)
-            }
-        }
-        .padding(.vertical, 10)
-    }
-}
-
-private struct CurrentlyReadingCard: View {
-    let entry: ShelfEntry
-    let isBusy: Bool
-    let finishEstimate: Date?
-    let pages: ReadingPace.Pages?
-    let friends: [FriendReading]
-    let onUpdateProgress: () -> Void
-    let onOpenDetail: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button(action: onOpenDetail) {
-                Group {
-                    if let cover = entry.coverURL {
-                        CachedAsyncImage(url: cover) { phase in
-                            if case .success(let image) = phase {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            } else {
-                                coverPlaceholder
-                            }
-                        }
-                    } else {
-                        coverPlaceholder
-                    }
-                }
-                .frame(width: 96, height: 140)
-                .clipShape(RoundedRectangle(cornerRadius: 5))
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Details for \(entry.title)"))
-
-            Text(entry.title)
-                .appFont(size: 12, weight: .medium)
-                .lineLimit(2)
-                .frame(width: 96, alignment: .leading)
-
-            if let progress = entry.progress {
-                ProgressView(value: Double(progress), total: 100)
-                    .frame(width: 96)
-                    .accessibilityLabel(Text("Progress"))
-                Text(pages.map { String(localized: "\(progress)% · p. \($0.page) of \($0.total)") } ?? "\(progress)%")
-                    .appFont(size: 10)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let pages, pages.left > 0 {
-                    Text(pagesLeftText(pages))
-                        .appFont(size: 10)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if let finishEstimate {
-                    Text("Done around \(LibraryModel.shortDate(finishEstimate))")
-                        .appFont(size: 10)
-                        .foregroundStyle(.secondary)
-                        .help("At your pace so far")
-                }
-            } else {
-                Text("No progress yet")
-                    .appFont(size: 10)
-                    .foregroundStyle(.tertiary)
-            }
-
-            if !friends.isEmpty {
-                HStack(spacing: -5) {
-                    ForEach(friends.prefix(3)) { friend in
-                        CachedAsyncImage(url: friend.avatarURL) { phase in
-                            if case .success(let image) = phase {
-                                image.resizable().aspectRatio(contentMode: .fill)
-                            } else {
-                                Circle().fill(Color.secondary.opacity(0.25))
-                            }
-                        }
-                        .frame(width: 16, height: 16)
-                        .clipShape(Circle())
-                        .overlay(Circle().stroke(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
-                    }
-                    Text(friendsText)
-                        .appFont(size: 10)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .padding(.leading, 9)
-                }
-                .help(friends.map(\.name).joined(separator: ", "))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text(friendsText))
-            }
-
-            if isBusy {
-                ProgressView().controlSize(.small)
-            } else {
-                Button("Update Progress…", action: onUpdateProgress)
-                    .appFont(size: 10)
-                    .buttonStyle(.link)
-            }
-        }
-        .frame(width: 96)
-        .padding(10)
-        .glassCard(cornerRadius: 14)
-    }
-
-    private var friendsText: String {
-        guard let first = friends.first?.name.split(separator: " ").first.map(String.init) else { return "" }
-        return friends.count == 1
-            ? String(localized: "\(first) is reading it too")
-            : String(localized: "\(first) and \(friends.count - 1) more are reading it too")
-    }
-
-    private func pagesLeftText(_ pages: ReadingPace.Pages) -> String {
-        if let plan = FinishPlans.date(for: entry.bookID),
-           let needed = FinishPlans.pagesPerDay(left: pages.left, by: plan) {
-            return String(localized: "\(needed) a day to finish by \(LibraryModel.shortDate(plan))")
-        }
-        if let perDay = pages.perDay, perDay >= 1 {
-            return String(localized: "\(pages.left) pages left · ~\(Int(perDay.rounded())) a day")
-        }
-        return String(localized: "\(pages.left) pages left")
-    }
-
-    private var coverPlaceholder: some View {
-        RoundedRectangle(cornerRadius: 5)
-            .fill(Color.secondary.opacity(0.15))
-            .overlay(Image(systemName: "book.closed").foregroundStyle(.tertiary))
-    }
-}
-
 // MARK: - Shared pieces
 
+/// A pane with nothing in it yet: what's going on, or what to do about it.
 struct EmptyPane: View {
-    let symbol: String
     let text: String
+    var isLoading = false
 
     var body: some View {
-        VStack(spacing: 10) {
-            Spacer()
-            Image(systemName: symbol)
-                .appFont(size: 40)
-                .foregroundStyle(.tertiary)
-            Text(text).foregroundStyle(.secondary)
-            Spacer()
+        VStack(spacing: 14) {
+            if isLoading { ProgressView().controlSize(.small) }
+            Text(text)
+                .appFont(size: 17, design: .serif)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 420)
         }
-        .frame(maxWidth: .infinity)
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The tick on a book while selecting several.
+private struct PickMark: View {
+    let picked: Bool
+
+    var body: some View {
+        Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+            .appFont(size: 16)
+            .foregroundStyle(picked ? Color.rubric : Color.secondary)
+            .accessibilityLabel(picked ? Text("Selected") : Text("Not selected"))
     }
 }
 
@@ -1724,34 +1594,31 @@ private struct BookRow<Actions: View>: View {
     var onOpen: (() -> Void)? = nil
     /// Shown on the right, e.g. "1/2" for a work's volumes.
     var badge: String? = nil
+    /// Ticked or not, while selecting; nil otherwise.
+    var picked: Bool? = nil
     @ViewBuilder let actions: () -> Actions
+    @State private var isHovered = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            coverImage
+        HStack(spacing: 14) {
+            if let picked { PickMark(picked: picked) }
+            BookCover(url: cover, title: title, author: author, width: 36)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .appFont(size: 13, weight: .medium)
+                    .appFont(size: 14, weight: .medium, design: .serif)
                     .lineLimit(2)
                 Text(author)
                     .appFont(size: 12)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
 
-                HStack(spacing: 6) {
-                    if let stars, stars > 0 {
-                        Text(String(repeating: "★", count: stars))
-                            .appFont(size: 11)
-                            .foregroundStyle(.yellow)
-                            .accessibilityLabel(Text("\(stars) stars"))
-                    }
-                    if let detail, !detail.isEmpty {
-                        Text(detail)
-                            .appFont(size: 11)
-                            .foregroundStyle(.secondary)
-                    }
+                HStack(spacing: 8) {
+                    if let stars, stars > 0 { Stars(rating: stars) }
+                    if let detail, !detail.isEmpty { Text(detail).appFont(size: 11) }
                 }
+                .foregroundStyle(.secondary)
+                .padding(.top, 1)
             }
             .accessibilityElement(children: .combine)
 
@@ -1769,46 +1636,21 @@ private struct BookRow<Actions: View>: View {
             if isBusy {
                 ProgressView().controlSize(.small)
             } else {
-                Menu { actions() } label: { Image(systemName: "ellipsis.circle") }
+                // Quiet until the pointer is on the row; right-clicking works too.
+                Menu { actions() } label: { Image(systemName: "ellipsis") }
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
+                    .opacity(isHovered ? 1 : 0.25)
                     .accessibilityLabel("More actions for \(title)")
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 5)
         .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
         .onTapGesture { onOpen?() }
         .contextMenu { actions() }
         .accessibilityAction(named: Text("View Details")) { onOpen?() }
-    }
-
-    @ViewBuilder
-    private var coverImage: some View {
-        if let cover {
-            CachedAsyncImage(url: cover) { phase in
-                if case .success(let image) = phase {
-                    image.resizable().aspectRatio(contentMode: .fit)
-                } else {
-                    placeholder
-                }
-            }
-            .frame(width: 34, height: 50)
-            .clipShape(RoundedRectangle(cornerRadius: 3))
-        } else {
-            placeholder.frame(width: 34, height: 50)
-        }
-    }
-
-    private var placeholder: some View {
-        RoundedRectangle(cornerRadius: 3)
-            .fill(Color.secondary.opacity(0.15))
-            .overlay(
-                Image(systemName: "book.closed")
-                    .appFont(size: 14)
-                    .foregroundStyle(.tertiary)
-            )
-            .accessibilityHidden(true)
     }
 }
 
@@ -1952,10 +1794,8 @@ private struct NotesSidebarRow: View {
             Spacer()
             if box.unread > 0 {
                 Text("\(box.unread)")
-                    .appFont(size: 10, weight: .bold)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 6).padding(.vertical, 1)
-                    .background(Capsule().fill(Color.accentColor))
+                    .appFont(size: 11, weight: .semibold)
+                    .foregroundStyle(Color.rubric)
             }
         }
     }
