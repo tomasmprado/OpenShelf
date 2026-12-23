@@ -7,6 +7,27 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
+## [Unreleased]
+
+Tick several books at home at once, and Where? goes for all the ones you scan.
+
+### Added
+
+- **Select in At Home**: tick several books (or ⌘-click one) to change their
+  place, mark them as ones you don't want to read, or take them off the list.
+  Taking books off can be undone.
+
+### Fixed
+
+- *Where?*, in the barcode scanner, only went for the books scanned after it
+  was filled in. It now goes for every book scanned since you opened it, and
+  so does *I don't want to read them*.
+- Scanning a book again with *Where?* empty took away the place it had.
+- With two or more books scanned, the top and bottom of the scanner were cut
+  off.
+- A scanned book without an ISBN could be shown as on a shelf it wasn't on.
+- The + beside Shelves sat too far right, out of line with the counts.
+
 ## [3.7.0] — 2026-12-23
 
 Changes show at once, books say who's who, and your authors' work comes in

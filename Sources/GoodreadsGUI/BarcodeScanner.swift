@@ -204,7 +204,8 @@ struct BarcodeScanSheet: View {
         var id: String { isbn }
     }
 
-    /// Every book scanned goes on the list of books at home, at `place`.
+    /// Every book scanned goes on the list of books at home, at `place`,
+    /// also the ones scanned before that was filled in.
     @State var atHome = false
     @State private var place = ""
     /// They're ones you don't want to read.
@@ -270,7 +271,8 @@ struct BarcodeScanSheet: View {
                             ForEach(scanned.dropFirst()) { item in smallRow(item) }
                         }
                     }
-                    .frame(maxHeight: 130)
+                    // A set height: with only a maximum the sheet doesn't grow, and its top and bottom are cut off.
+                    .frame(height: min(130, CGFloat(scanned.count - 1) * 36 - 6))
                 }
 
                 HStack {
@@ -287,7 +289,17 @@ struct BarcodeScanSheet: View {
             camera.onISBN = { isbn in found(isbn) }
             await camera.start()
         }
-        .onDisappear { camera.stop() }
+        // Once the typing stops, rather than at each letter.
+        .task(id: place) {
+            try? await Task.sleep(for: .milliseconds(400))
+            if !Task.isCancelled { await keepAtHome(scanned.compactMap(\.book)) }
+        }
+        .onChange(of: atHome) { _ in Task { await keepAtHome(scanned.compactMap(\.book)) } }
+        .onChange(of: unwanted) { on in Task { await model.setUnwanted(scanned.compactMap(\.book), on) } }
+        .onDisappear {
+            camera.stop()
+            Task { await keepAtHome(scanned.compactMap(\.book)) }
+        }
     }
 
     // MARK: Pieces
@@ -410,7 +422,7 @@ struct BarcodeScanSheet: View {
         // Seen again: bring it back to the top rather than listing it twice.
         if let index = scanned.firstIndex(where: { $0.isbn == isbn }), scanned[index].looking || scanned[index].book != nil {
             scanned.insert(scanned.remove(at: index), at: 0)
-            Task { await keepAtHome(isbn) }
+            Task { await keepAtHome([scanned[0].book].compactMap { $0 }) }
             return
         }
         scanned.removeAll { $0.isbn == isbn }       // not found the last time: try again
@@ -424,15 +436,17 @@ struct BarcodeScanSheet: View {
             scanned[index].book = result
             scanned[index].looking = false
             scanned[index].shelf = result.flatMap { shelfName(of: $0) }
-            await keepAtHome(isbn)
+            await keepAtHome([result].compactMap { $0 })
         }
     }
 
-    private func keepAtHome(_ isbn: String) async {
-        guard atHome, let book = scanned.first(where: { $0.isbn == isbn })?.book else { return }
-        await model.setAtHome([book], place: place)
-        if unwanted { await model.setUnwanted([book], true) }
-        if let index = scanned.firstIndex(where: { $0.isbn == isbn }) { scanned[index].home = true }
+    private func keepAtHome(_ books: [Book]) async {
+        guard atHome, !books.isEmpty else { return }
+        // With nothing written, a book that has a place already keeps it.
+        let blank = place.trimmingCharacters(in: .whitespaces).isEmpty
+        await model.setAtHome(blank ? books.filter { model.ownedCopy($0.goodreadsID ?? $0.id, $0.title, $0.author) == nil } : books, place: place)
+        if unwanted { await model.setUnwanted(books, true) }
+        for index in scanned.indices where scanned[index].book.map(books.contains) == true { scanned[index].home = true }
     }
 
     /// The Goodreads edition with this ISBN and its details — from its
@@ -459,7 +473,7 @@ struct BarcodeScanSheet: View {
     private func shelfName(of book: Book) -> String? {
         for shelf in model.shelves {
             let entries = ShelfCache.read(shelf)?.entries ?? []
-            if entries.contains(where: { $0.bookID == book.goodreadsID || ($0.isbn13 ?? $0.isbn) == book.isbn }) {
+            if entries.contains(where: { $0.bookID == book.goodreadsID || (book.isbn != nil && ($0.isbn13 ?? $0.isbn) == book.isbn) }) {
                 return shelf.title
             }
         }
