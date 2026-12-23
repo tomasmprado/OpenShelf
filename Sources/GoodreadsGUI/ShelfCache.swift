@@ -53,6 +53,13 @@ enum ShelfCache {
         SpotlightIndex.update(entries, shelf: shelf)
     }
 
+    /// A shelf with a new name keeps its books.
+    static func rename(_ old: Shelf, to new: Shelf) {
+        if let cached = read(old) { write(cached.entries, for: new, fetched: cached.fetched) }
+        SpotlightIndex.update([], shelf: old)
+        try? FileManager.default.removeItem(at: file(for: old))
+    }
+
     static func clear() {
         try? FileManager.default.removeItem(at: folder)
         ShelfTitles.clear()

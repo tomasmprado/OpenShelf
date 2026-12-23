@@ -6,13 +6,21 @@ import SwiftUI
 enum ReadDates {
     /// Goodreads' "Dec 12, 2026" the way your Mac writes dates.
     static func shown(_ text: String) -> String {
-        guard let date = Suggestions.parseDate(text) else { return text }
+        guard text.count > 4, let date = Suggestions.parseDate(text) else { return text }
         return text.contains(",") || text.contains("-") ? date.formatted(date: .long, time: .omitted)
             : date.formatted(.dateTime.month(.wide).year())
     }
 
     /// A date the way Goodreads writes it, "Dec 02, 2026".
     static func goodreads(_ date: Date) -> String { Suggestions.dateFormats[0].string(from: date) }
+
+    /// Year, and month and day when `text` has them: "2019", "Dec 2026", "Dec 02, 2026".
+    static func parts(_ text: String, calendar: Calendar = .current) -> (year: Int, month: Int?, day: Int?)? {
+        guard let date = Suggestions.parseDate(text) else { return nil }
+        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let hasDay = text.contains(",") || text.contains("-")
+        return parts.year.map { ($0, text.count > 4 ? parts.month : nil, hasDay ? parts.day : nil) }
+    }
 
     static func split(_ cell: String) -> [String] {
         newestFirst(cell.matches(of: /[A-Z][a-z]{2} \d{1,2}, \d{4}|[A-Z][a-z]{2} \d{4}|\d{4}-\d{2}-\d{2}|\d{4}/)

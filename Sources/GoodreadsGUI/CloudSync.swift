@@ -199,6 +199,7 @@ extension SyncDataset {
         .cached("review-drafts", String.self, namespace: "review-drafts"),
         .cached("owned", OwnedBook.self, namespace: "owned"),
         .cached("not-to-read", Date.self, namespace: "not-to-read"),
+        .cached("characters", [BookCharacter].self, namespace: "characters"),
         .cached("words", SavedWord.self, namespace: "words"),
         .cachedList("reading-log", ReadingRecord.self, namespace: "reading-log",
                     id: { $0.id.uuidString }, order: { $0.start < $1.start }),
@@ -254,7 +255,7 @@ extension SyncDataset {
     /// The data-cache namespaces above: a change in one starts a sync.
     static let cacheNamespaces: Set<String> = ["notes", "progress-history", "abandoned", "reading-log",
                                                "loans", "earlier-reads", "swipes", "discover-model",
-                                               "quote-details", "review-drafts", "owned", "not-to-read", "words"]
+                                               "quote-details", "review-drafts", "owned", "not-to-read", "characters", "words"]
 }
 
 // MARK: - Keeping in step

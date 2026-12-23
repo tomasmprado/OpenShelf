@@ -120,6 +120,14 @@ struct ContentView: View {
                 LendSheet(book: book, bookID: book.goodreadsID ?? book.id)
             case .captureQuote:
                 QuoteCaptureSheet(model: model)
+            case .tidy:
+                TidySheet(model: model)
+            case .goal(let year):
+                GoalPlanSheet(model: model, year: year)
+            case .whoIsWho(let entry):
+                WhoIsWhoSheet(entry: entry)
+            case .shelfName(let shelf):
+                ShelfNameSheet(model: model, shelf: shelf)
             }
         }
     }
@@ -144,10 +152,24 @@ struct ContentView: View {
             Label("At Home", systemImage: "books.vertical")
                 .tag(LibraryModel.Pane.atHome)
 
-            Section("Shelves") {
+            Section {
                 ForEach(model.shelves) { shelf in
                     ShelfSidebarRow(model: model, shelf: shelf)
                         .tag(LibraryModel.Pane.shelf(shelf.name))
+                        .contextMenu {
+                            Button("New Shelf…") { model.activeSheet = .shelfName(nil) }
+                            if !shelf.isBuiltIn { Button("Rename Shelf…") { model.activeSheet = .shelfName(shelf) } }
+                        }
+                }
+            } header: {
+                HStack {
+                    Text("Shelves")
+                    Spacer()
+                    Button { model.activeSheet = .shelfName(nil) } label: { Image(systemName: "plus") }
+                        .buttonStyle(.borderless)
+                        .help("New Shelf…")
+                        .accessibilityLabel(Text("New Shelf…"))
+                        .disabled(!model.loggedIn)
                 }
             }
         }
@@ -270,6 +292,7 @@ private struct PaneTabs<Tab: PaneTab>: View {
 private struct SuggestionsPane: View {
     @ObservedObject var model: LibraryModel
     @ObservedObject private var prefs = Preferences.shared
+    @State private var authors: [AuthorPath.Author] = []
     @State private var showAllSeries = false
 
     private var subtitle: String {
@@ -327,6 +350,7 @@ private struct SuggestionsPane: View {
                             }
                         }
                     }
+                    if !authors.isEmpty { YourAuthorsSection(model: model, authors: authors) }
                     if !model.recommendations.isEmpty {
                         Section {
                             ForEach(model.recommendations.prefix(25)) { item in
@@ -361,6 +385,10 @@ private struct SuggestionsPane: View {
                     .padding(.horizontal, 14)
                     .padding(.vertical, 6)
             }
+        }
+        .task(id: model.shelves) {
+            func own(_ shelf: Shelf) -> [ShelfEntry] { ShelfCache.read(shelf)?.entries ?? [] }
+            authors = AuthorPath.authors(read: own(.read), reading: own(.currentlyReading), wanted: own(.wantToRead))
         }
         .navigationTitle("Suggestions")
         .navigationSubtitle(subtitle)
@@ -874,36 +902,9 @@ private struct AuthorPageSheet: View {
                             }
                         }
 
-                        if !author.books.isEmpty {
+                        if let url = model.authorPageURL {
                             Divider()
-                            Text("Books").heading(14)
-
-                            ForEach(author.books) { book in
-                                Button {
-                                    model.showBookDetail(Book(
-                                        id: "gr:\(book.id)", title: book.title, author: author.name,
-                                        coverURL: book.coverURL, rating: nil, goodreadsID: book.id
-                                    ))
-                                } label: {
-                                    HStack(spacing: 10) {
-                                        BookCover(url: book.coverURL, title: book.title, author: author.name, width: 30)
-
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(book.title)
-                                                .appFont(size: 13, weight: .medium, design: .serif)
-                                                .foregroundStyle(.primary)
-                                            if let line = book.ratingLine {
-                                                Text(line)
-                                                    .appFont(size: 10)
-                                                    .foregroundStyle(.secondary)
-                                            }
-                                        }
-                                        Spacer()
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                Divider()
-                            }
+                            AuthorPathView(model: model, url: url, author: author)
                         }
                     }
                     .padding(16)
@@ -1067,7 +1068,6 @@ private struct ShelfPane: View {
     @ObservedObject var model: LibraryModel
     @AppStorage("shelfLayout") private var layout = "list"
     @State private var picking = false
-    @State private var quickRating = false
     @State private var selecting = false
     /// The rows ticked, by `ShelfItem.id`.
     @State private var picked: Set<String> = []
@@ -1251,9 +1251,6 @@ private struct ShelfPane: View {
         .onChange(of: model.selection) { _ in selecting = false }
         .toolbar { toolbarContent }
         .sheet(isPresented: $picking) { PickForMeSheet(model: model, candidates: model.visibleEntries) }
-        .sheet(isPresented: $quickRating) {
-            QuickRateSheet(model: model, unrated: model.shelfEntries.filter { ($0.rating ?? 0) == 0 })
-        }
     }
 
     private var subtitle: String {
@@ -1306,11 +1303,11 @@ private struct ShelfPane: View {
                 .disabled(model.visibleEntries.isEmpty)
             }
             if model.currentShelf?.name == Shelf.read.name {
-                Button { quickRating = true } label: {
-                    Label("Rate Unrated", systemImage: "star.leadinghalf.filled")
+                Button { model.activeSheet = .tidy } label: {
+                    Label("Tidy Up", systemImage: "text.badge.checkmark")
                 }
-                .help("Rate the books on Read that have no stars, one at a time")
-                .disabled(!model.shelfEntries.contains { ($0.rating ?? 0) == 0 })
+                .help("Give the books that lack them a date and stars, one at a time")
+                .disabled(TidyLibrary.missing(in: model.shelfEntries).isEmpty)
             }
 
             Button { model.exportCurrentShelf() } label: {

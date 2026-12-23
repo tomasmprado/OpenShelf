@@ -93,6 +93,10 @@ final class LibraryModel: ObservableObject {
         case place([Book])
         case lend(Book)
         case captureQuote
+        case tidy
+        case goal(Int)
+        case whoIsWho(ShelfEntry)
+        case shelfName(Shelf?)
 
         var id: String {
             switch self {
@@ -114,6 +118,10 @@ final class LibraryModel: ObservableObject {
             case .place(let books):     return "place-\(books.map(\.id).joined(separator: ","))"
             case .lend(let book):       return "lend-\(book.id)"
             case .captureQuote:         return "captureQuote"
+            case .tidy:                 return "tidy"
+            case .goal(let year):       return "goal-\(year)"
+            case .whoIsWho(let entry):  return "whoIsWho-\(entry.id)"
+            case .shelfName(let shelf): return "shelfName-\(shelf?.name ?? "")"
             }
         }
     }
@@ -860,6 +868,7 @@ final class LibraryModel: ObservableObject {
     /// otherwise a reload (which also refreshes that cache for everyone else).
     func loadStats(force: Bool = false) async {
         guard !isLoadingStats else { return }
+        Preferences.shared.startPlannedGoal()
         abandoned = await AbandonedBooks.all()
         let extras = await BookExtras.all()
         let cached = ShelfCache.read(.read)
@@ -1228,7 +1237,7 @@ final class LibraryModel: ObservableObject {
     /// Shows `change` at once and leaves it with the outbox: Goodreads takes
     /// seconds to answer, and nothing on screen needs to wait for it. `book`
     /// is for one that isn't on any shelf yet.
-    private func make(_ change: PendingChange, book: ShelfEntry? = nil) {
+    func make(_ change: PendingChange, book: ShelfEntry? = nil) {
         var before: [String: ShelfCache.Cached] = [:]
         for shelf in shelves { before[shelf.name] = ShelfCache.read(shelf) }
         let after = change.applied(to: before.mapValues(\.entries), book: book)

@@ -120,6 +120,7 @@ struct HomeDashboard: View {
                     ReadingNow(model: model, height: cover, wide: wide)
                     Divider()
                     YearShelf(model: model, goal: prefs.yearlyGoal, height: spines)
+                    GoalPlanLine(model: model)
                     Divider()
                     if wide {
                         HStack(alignment: .top, spacing: 40) {
@@ -207,6 +208,7 @@ private struct ReadingNow: View {
                 }
                 HStack(spacing: 12) {
                     Button("Update Progress…") { model.activeSheet = .progress(entry) }.glassButton()
+                    Button("Who’s Who") { model.activeSheet = .whoIsWho(entry) }.textLink().appFont(size: 12)
                     if let friends = friendsText(model.friendsReading(entry.bookID)) {
                         Text(friends).appFont(size: 11).foregroundStyle(.secondary).lineLimit(1)
                             .help(model.friendsReading(entry.bookID).map(\.name).joined(separator: ", "))

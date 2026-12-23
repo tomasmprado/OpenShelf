@@ -71,7 +71,7 @@ enum Suggestions {
 
     /// Making one costs more than a hundred times what using it does, and
     /// shelves are sorted by date.
-    static let dateFormats: [DateFormatter] = ["MMM dd, yyyy", "MMM d, yyyy", "MMM yyyy", "yyyy-MM-dd"].map { format in
+    static let dateFormats: [DateFormatter] = ["MMM dd, yyyy", "MMM d, yyyy", "MMM yyyy", "yyyy-MM-dd", "yyyy"].map { format in
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = .autoupdatingCurrent

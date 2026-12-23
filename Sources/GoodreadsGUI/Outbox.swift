@@ -7,28 +7,41 @@ enum PendingChange: Codable, Sendable, Equatable {
     case remove(bookID: String, title: String, shelf: String)
     case progress(bookID: String, title: String, percent: Int?, page: Int?, note: String)
     case finish(bookID: String, title: String, rating: Int?, dateRead: Date?, note: String)
+    /// `date` as Goodreads writes it, maybe only the month or the year.
+    case dateRead(bookID: String, title: String, date: String)
 
     var title: String {
         switch self {
         case .rate(_, let title, _), .add(_, let title, _), .remove(_, let title, _),
-             .progress(_, let title, _, _, _), .finish(_, let title, _, _, _): title
+             .progress(_, let title, _, _, _), .finish(_, let title, _, _, _),
+             .dateRead(_, let title, _): title
         }
     }
 
     var bookID: String {
         switch self {
         case .rate(let id, _, _), .add(let id, _, _), .remove(let id, _, _),
-             .progress(let id, _, _, _, _), .finish(let id, _, _, _, _): id
+             .progress(let id, _, _, _, _), .finish(let id, _, _, _, _),
+             .dateRead(let id, _, _): id
+        }
+    }
+
+    /// The shelf an `add` or `remove` is about.
+    var shelf: String? {
+        switch self {
+        case .add(_, _, let shelf), .remove(_, _, let shelf): shelf
+        default: nil
         }
     }
 
     /// A newer change that makes this one pointless: a second rating of the
-    /// same book, or a newer progress update.
+    /// same book, a newer progress update or another date.
     func isReplaced(by newer: PendingChange) -> Bool {
         switch (self, newer) {
         case (.rate(let a, _, _), .rate(let b, _, _)): a == b
         case (.progress(let a, _, _, _, _), .progress(let b, _, _, _, _)): a == b
         case (.progress(let a, _, _, _, _), .finish(let b, _, _, _, _)): a == b
+        case (.dateRead(let a, _, _), .dateRead(let b, _, _)): a == b
         default: false
         }
     }
@@ -70,6 +83,7 @@ enum PendingChange: Codable, Sendable, Equatable {
                 entry.dateRead = dates.first
                 entry.readDates = dates.count > 1 ? dates : nil
             }
+        case .dateRead(_, _, let date): edit { ($0.dateRead, $0.readDates) = (date, nil) }
         }
         return shelves
     }
@@ -185,6 +199,8 @@ final class Outbox: ObservableObject {
             try await ShelfService.remove(bookID: id, from: shelf(name))
         case .progress(let id, _, let percent, let page, let note):
             _ = try await ShelfService.updateProgress(bookID: id, percent: percent, page: page, note: note)
+        case .dateRead(let id, _, let date):
+            try await ShelfService.setDateRead(bookID: id, date: date)
         case .finish(let id, _, let rating, let date, let note):
             try await ShelfService.finish(bookID: id, rating: rating, dateRead: date, note: note)
             guard !note.isEmpty else { return }

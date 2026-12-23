@@ -32,9 +32,6 @@ struct BookAboutView: View {
             if let awards = about?.awards, !awards.isEmpty {
                 listBlock(String(localized: "Awards"), awards.prefix(8).map(awardLine))
             }
-            if let characters = about?.characters, !characters.isEmpty {
-                listBlock(String(localized: "Characters"), [characters.prefix(12).joined(separator: ", ")])
-            }
             if let places = about?.places, !places.isEmpty {
                 listBlock(String(localized: "Setting"), [places.prefix(8).joined(separator: ", ")])
             }

@@ -152,22 +152,20 @@ enum ShelfService {
                        rating: Int?,
                        dateRead: Date?,
                        note: String) async throws {
+        try await postRead(bookID: bookID, rating: rating, date: dateRead.map(ReadDates.goodreads), note: note)
+    }
+
+    /// When you finished a book that's on Read without a date. `date` may be
+    /// only a month or a year, as Goodreads allows.
+    @MainActor static func setDateRead(bookID: String, date: String) async throws {
+        try await postRead(bookID: bookID, rating: nil, date: date, note: "")
+    }
+
+    @MainActor private static func postRead(bookID: String, rating: Int?, date: String?, note: String) async throws {
         let session = WebSession.shared
-
-        var args: [String: Any] = ["bookId": bookID, "note": note]
-        args["rating"] = rating ?? 0
-
-        if let dateRead {
-            let calendar = Calendar.current
-            let parts = calendar.dateComponents([.year, .month, .day], from: dateRead)
-            args["readYear"] = parts.year ?? 0
-            args["readMonth"] = parts.month ?? 0
-            args["readDay"] = parts.day ?? 0
-        } else {
-            args["readYear"] = 0
-            args["readMonth"] = 0
-            args["readDay"] = 0
-        }
+        let parts = date.flatMap { ReadDates.parts($0) }
+        let args: [String: Any] = ["bookId": bookID, "note": note, "rating": rating ?? 0,
+                                   "readYear": parts?.year ?? 0, "readMonth": parts?.month ?? 0, "readDay": parts?.day ?? 0]
 
         let raw = try await session.exclusive { () -> String in
             try await session.load(URL(string: "https://www.goodreads.com/book/show/\(bookID)")!)
@@ -306,6 +304,63 @@ enum ShelfService {
             }
         }
         return JSON.stringify({ ok: true, progress: result });
+    } catch (e) {
+        return JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) });
+    }
+    """
+
+    // MARK: - Shelves themselves
+
+    /// Makes a shelf, or gives one a new name, and returns the name Goodreads
+    /// gave it (lower case, with dashes), read back from its list of shelves.
+    @MainActor static func saveShelf(named name: String, renaming old: Shelf? = nil) async throws -> String {
+        let session = WebSession.shared
+        try await session.ensureResident()
+        let raw = try await session.evaluate(saveShelfScript, arguments: ["name": name, "old": old?.name ?? ""],
+                                             label: old == nil ? "new shelf" : "rename shelf")
+        guard let result = decode(raw) else { throw AppError("The page didn't respond as expected.") }
+        switch result.error {
+        case nil: break
+        case "list"?: throw AppError("The shelf list couldn't be read.")
+        case "fixed"?: throw AppError("Goodreads doesn’t let this shelf change its name.")
+        case "same"?: throw AppError("Goodreads didn’t accept this name. Is there a shelf with it already?")
+        case let error?: throw AppError(verbatim: error)
+        }
+        guard result.ok, let saved = result.via, !saved.isEmpty else { throw AppError("The page didn't respond as expected.") }
+        return saved
+    }
+
+    private static let saveShelfScript = WebScripts.dom + tokenPrelude + """
+    try {
+        // Goodreads' page for editing shelves has a small form for each one.
+        const list = async () => [...(await getDoc('/shelf/edit')).querySelectorAll('form[action^="/user_shelves/"]')].map(form => {
+            const value = (field) => (form.querySelector('[name="' + field + '"]') || { value: '' }).value;
+            const row = form.closest('tr');
+            return { path: form.getAttribute('action'), name: value('user_shelf[name]'), token: value('authenticity_token'),
+                     // Goodreads' own shelves have no link to delete them.
+                     mine: !!row && [...row.querySelectorAll('[onclick]')].some(e => /method:\\s*'delete'/.test(e.getAttribute('onclick'))) };
+        });
+        const before = await list();
+        // Signed out, or another page: Goodreads' own shelves are always there.
+        if (!before.length) return JSON.stringify({ ok: false, error: 'list' });
+        const shelf = before.find(s => s.name === old);
+        if (old && !(shelf && shelf.mine)) return JSON.stringify({ ok: false, error: 'fixed' });
+
+        const token = (shelf && shelf.token) || await csrfToken();
+        const body = new URLSearchParams({ utf8: '✓', authenticity_token: token || '', 'user_shelf[name]': name, commit: old ? 'Save' : 'Add' });
+        if (old) body.append('_method', 'put');
+        const response = await fetch(old ? shelf.path : '/user_shelves', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-Token': token || '' },
+            body
+        });
+
+        // Whatever it answered, the list says what happened.
+        const after = await list();
+        const saved = old ? after.find(s => s.path === shelf.path && s.name !== old)
+                          : after.find(s => !before.some(b => b.path === s.path));
+        if (saved) return JSON.stringify({ ok: true, via: saved.name });
+        return JSON.stringify({ ok: false, error: response.ok || response.status === 422 ? 'same' : 'HTTP ' + response.status });
     } catch (e) {
         return JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) });
     }
@@ -494,8 +549,9 @@ enum ShelfService {
 
         if (readYear > 0) {
             body.append('review[read_at][year]', String(readYear));
-            body.append('review[read_at][month]', String(readMonth));
-            body.append('review[read_at][day]', String(readDay));
+            // Blank, as in the site's own form, for a date without a day or a month.
+            body.append('review[read_at][month]', readMonth > 0 ? String(readMonth) : '');
+            body.append('review[read_at][day]', readDay > 0 ? String(readDay) : '');
         }
 
         const response = await fetch('/review/create', {
