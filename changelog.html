@@ -34,7 +34,7 @@
   <aside class="toc" aria-label="Versions">
     <p>Versions</p>
     <ol>
-      <li><a href="#v3-6">3.6</a></li><li><a href="#v3-5">3.5</a></li><li><a href="#v3-4">3.4</a></li><li><a href="#v3-3">3.3</a></li><li><a href="#v3-2">3.2</a></li>
+      <li><a href="#v3-7">3.7</a></li><li><a href="#v3-6">3.6</a></li><li><a href="#v3-5">3.5</a></li><li><a href="#v3-4">3.4</a></li><li><a href="#v3-3">3.3</a></li><li><a href="#v3-2">3.2</a></li>
       <li><a href="#v3-1">3.1</a></li>
       <li><a href="#v3-0">3.0</a></li>
       <li><a href="#v2-7">2.7</a></li>
@@ -60,12 +60,50 @@
     <details class="toc-mobile disclosure">
       <summary>Versions</summary>
       <ol>
-        <li><a href="#v3-6">3.6</a></li><li><a href="#v3-5">3.5</a></li><li><a href="#v3-4">3.4</a></li><li><a href="#v3-3">3.3</a></li><li><a href="#v3-2">3.2</a></li><li><a href="#v3-1">3.1</a></li><li><a href="#v3-0">3.0</a></li><li><a href="#v2-7">2.7</a></li><li><a href="#v2-6">2.6</a></li><li><a href="#v2-5">2.5</a></li><li><a href="#v2-4">2.4</a></li><li><a href="#v2-3">2.3</a></li><li><a href="#v2-2">2.2</a></li><li><a href="#v2-1">2.1</a></li><li><a href="#v2-0">2.0</a></li><li><a href="#v1-0">1.0</a></li>
+        <li><a href="#v3-7">3.7</a></li><li><a href="#v3-6">3.6</a></li><li><a href="#v3-5">3.5</a></li><li><a href="#v3-4">3.4</a></li><li><a href="#v3-3">3.3</a></li><li><a href="#v3-2">3.2</a></li><li><a href="#v3-1">3.1</a></li><li><a href="#v3-0">3.0</a></li><li><a href="#v2-7">2.7</a></li><li><a href="#v2-6">2.6</a></li><li><a href="#v2-5">2.5</a></li><li><a href="#v2-4">2.4</a></li><li><a href="#v2-3">2.3</a></li><li><a href="#v2-2">2.2</a></li><li><a href="#v2-1">2.1</a></li><li><a href="#v2-0">2.0</a></li><li><a href="#v1-0">1.0</a></li>
       </ol>
     </details>
 
+    <section id="v3-7">
+      <h2>3.7 <span class="latest">Latest</span></h2>
+      <p class="version-date">23 December 2026</p>
+      <p>Changes show at once, books say who's who, and your authors' work comes in order.</p>
+      <h3>New</h3>
+      <ul>
+        <li><strong>Who's Who</strong>: the people in a book, from Goodreads' list, each with their other names and a note of yours ("Raskolnikov's sister"). Search it by any name. It opens from Home, for the book you're reading, and in Book Details.</li>
+        <li><strong>An author's books in order</strong>: the year each came out, which you've read, and which to go on with. <em>Your Authors</em>, in Suggestions, lists the ones you have more to read of.</li>
+        <li><strong>Next year's goal</strong>: from mid-December to the end of January the app suggests one, from your pace and the length of the books on Want to Read, and you decide.</li>
+        <li><strong>Tidy Up</strong>, on Read and in Stats: the books without a date or stars, one at a time. The date can be just a month or a year. It replaces <em>Rate Unrated</em>.</li>
+        <li><strong>The whole year in one picture</strong>, in Stats: every day you read, with the days you finished a book ringed. Earlier years are a click away.</li>
+        <li><strong>Make and rename shelves</strong> without going to the site: the + beside Shelves in the sidebar, or right-click a shelf.</li>
+        <li><strong>Don't Want to Read</strong>, in At Home: the books you have but won't read, in a part of their own. Tick it when scanning, or choose it in a book's At Home menu. They're never suggested, and nothing about them goes to Goodreads.</li>
+      </ul>
+      <h3>Changed</h3>
+      <ul>
+        <li><strong>Changes show at once.</strong> Moving, rating, finishing and updating progress no longer wait for Goodreads, which takes seconds to answer: the app shows them straight away and sends them behind the screen, from a list kept on disk. If Goodreads turns one down, the app says so and puts the book back. Selecting several books changes them all in one go.</li>
+        <li><strong>Opening the app</strong> shows what's saved without waiting for Goodreads' answer about your session, and being offline no longer looks like being signed out.</li>
+        <li><strong>Suggestions</strong> come from books you've read and authors you like; a book you only want to read counts for little and is no longer said to be one you loved. For favourites that were left out because Goodreads only listed foreign editions of what's like them, the app now finds the edition in your language. At most five suggestions come from the same book.</li>
+        <li><strong>Missing details fill in by themselves</strong>: pages, genres and ratings for the books on your shelves, a page at a time.</li>
+        <li>Reviews in your language come first in Book Details.</li>
+        <li>Covers are sharper.</li>
+        <li>The authors' map shows the whole world. Click it to move and zoom.</li>
+      </ul>
+      <h3>Fixed</h3>
+      <ul>
+        <li>The authors' map kept using the processor for as long as Stats was open.</li>
+        <li>The window was redrawn some thirty times while suggestions were prepared.</li>
+        <li>The same shelf was asked for several times in a row.</li>
+        <li>A book at home that Goodreads doesn't have opened another book's page.</li>
+        <li>Another edition of a book you've read, or passed on, was suggested again.</li>
+        <li>Undo in Discover didn't take the book off Want to Read.</li>
+        <li>A failed read of the home page cleared the progress of what you're reading.</li>
+        <li>Books whose date on Goodreads is only a year weren't counted in that year.</li>
+        <li>Shelves that Goodreads leaves out of My Books were missing from the sidebar.</li>
+      </ul>
+    </section>
+
     <section id="v3-6">
-      <h2>3.6 <span class="latest">Latest</span></h2>
+      <h2>3.6</h2>
       <p class="version-date">22 December 2026</p>
       <h3>New</h3>
       <ul>
