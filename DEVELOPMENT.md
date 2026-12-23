@@ -41,6 +41,14 @@ navigating the web view. Navigation is stateful and serial — two jobs sharing
 one web view end up scraping each other's pages — so the only navigation left is
 sign-in and the DOM fallback. Shelf pages are fetched four at a time.
 
+Goodreads takes a second or more to answer anything, so nothing on screen waits
+for it. A change is applied to the cached shelves at once
+(`PendingChange.applied`) and put in the `Outbox`, on disk, which sends one after
+another. What can't go for now (offline, signed out, the robot check) stays; what
+Goodreads turns down is reported and the shelves are read again. Your own shelves
+are read through `ShelfLibrary.mine`, never `load`: it sends the changes first and
+reads again if you made one meanwhile, so an old page can't undo what you just did.
+
 Every write is verified: the shelf is read back, newest first, and the book has
 to actually be there. Goodreads will happily return HTTP 200 and do nothing, and
 a silent no-op is worse than an error.
@@ -437,6 +445,10 @@ Sources/GoodreadsGUI/
   ShelfService.swift      shelving, rating, progress — the write path
   WebScripts.swift        shared JS (fetch + DOMParser helpers)
   WebViewHost.swift       SwiftUI wrapper + sign-in and browser sheets
+  Outbox.swift            your changes: shown at once, sent behind the screen
+  QuietFill.swift         missing details, fetched slowly while nobody waits
+  Editions.swift          a work's edition in your language
+  Recommender.swift       what you like, and what to suggest from it
   ShelfLibrary.swift      reads shelf contents, paginated; shelf and friend-shelf discovery
   ShelfCache.swift        on-disk JSON cache
   CSVExport.swift         CSV generation and save panel

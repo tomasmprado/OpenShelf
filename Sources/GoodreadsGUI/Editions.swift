@@ -22,10 +22,11 @@ enum Editions {
     @MainActor static func find(work: String, language: String) async -> Bool {
         let session = WebSession.shared
         guard let code = Locale.LanguageCode(language).identifier(.alpha3),
-              let raw = try? await session.exclusive({ () -> String in
-                  try await session.ensureOnGoodreads()
-                  return try await session.evaluate(script, arguments: ["work": work, "language": code], label: "editions of \(work)")
-              }),
+              let name = Locale(identifier: "en").localizedString(forLanguageCode: language),
+              (try? await session.ensureResident()) != nil,
+              // Without holding the session: a slow answer here mustn't keep your own changes waiting.
+              let raw = try? await session.evaluate(script, arguments: ["work": work, "language": code, "name": name],
+                                                    label: "editions of \(work)"),
               let rows = try? JSONDecoder().decode([Row].self, from: Data(raw.utf8)) else { return false }
         let editions = rows.map { row in
             Found(bookID: row.bookId,
@@ -48,7 +49,9 @@ enum Editions {
     private static let script = WebScripts.dom + """
     const doc = await getDoc('/work/editions/' + encodeURIComponent(work) + '?filter_by_language=' + language + '&sort=num_ratings&per_page=10');
     if (!doc.querySelector('.workEditions, .elementList, .mediumText')) throw new Error('not an editions page');
-    return JSON.stringify([...doc.querySelectorAll('.elementList')].map(row => {
+    // With none in the language, Goodreads shows them all.
+    const own = [...doc.querySelectorAll('.elementList')].filter(row => (row.textContent || '').includes(name));
+    return JSON.stringify(own.map(row => {
         const link = row.querySelector('a.bookTitle'), image = row.querySelector('img');
         const isbn = (row.textContent || '').match(/\\b97[89]\\d{10}\\b/);
         return { bookId: bookIdFrom(link && link.getAttribute('href')), title: link ? link.textContent.trim() : '',

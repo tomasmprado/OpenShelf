@@ -7,6 +7,37 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
+## [Unreleased]
+
+### Changed
+
+- **Changes show at once.** Moving, rating, finishing and updating progress no
+  longer wait for Goodreads, which takes seconds to answer: the app shows them
+  straight away and sends them behind the screen, from a list kept on disk. If
+  Goodreads turns one down, the app says so and puts the book back. Selecting
+  several books changes them all in one go.
+- **Opening the app** shows what's saved without waiting for Goodreads' answer
+  about your session, and being offline no longer looks like being signed out.
+- **Suggestions** come from books you've read and authors you like; a book you
+  only want to read counts for little and is no longer said to be one you
+  loved. For favourites that were left out because Goodreads only listed
+  foreign editions of what's like them, the app now finds the edition in your
+  language. At most five suggestions come from the same book.
+- **Missing details fill in by themselves**: pages, genres and ratings for the
+  books on your shelves, a page at a time.
+- Reviews in your language come first in Book Details.
+- Covers are sharper.
+- The authors' map shows the whole world. Click it to move and zoom.
+
+### Fixed
+
+- The authors' map kept using the processor for as long as Stats was open.
+- The window was redrawn some thirty times while suggestions were prepared.
+- The same shelf was asked for several times in a row.
+- Another edition of a book you've read, or passed on, was suggested again.
+- Undo in Discover didn't take the book off Want to Read.
+- A failed read of the home page cleared the progress of what you're reading.
+
 ## [3.6.0] — 2026-12-22
 
 ### Added

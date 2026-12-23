@@ -122,18 +122,17 @@ enum GoodreadsBookPage {
     private static func htmlViaSession(bookID: String) async throws -> String {
         let session = WebSession.shared
         guard session.isSignedIn else { return "" }
-        return try await session.exclusive { () -> String in
-            try await session.ensureOnGoodreads()
-            return try await session.evaluate(
-                """
-                const response = await fetch('/book/show/' + encodeURIComponent(bookID), { credentials: 'include' });
-                if (!response.ok) return '';
-                return await response.text();
-                """,
-                arguments: ["bookID": bookID],
-                label: "book page \(bookID) (in session)"
-            )
-        }
+        try await session.ensureResident()
+        // Without holding the session: a slow page mustn't keep your changes waiting.
+        return try await session.evaluate(
+            """
+            const response = await fetch('/book/show/' + encodeURIComponent(bookID), { credentials: 'include' });
+            if (!response.ok) return '';
+            return await response.text();
+            """,
+            arguments: ["bookID": bookID],
+            label: "book page \(bookID) (in session)"
+        )
     }
 
     /// Everything the app reads from a book page's HTML — no network, so
