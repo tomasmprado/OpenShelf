@@ -7,7 +7,7 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
-## [Unreleased]
+## [3.9.0] — 2026-12-23
 
 Photograph a shelf to add its books, spot the ones you have twice, and pick a
 book up where you left it.
