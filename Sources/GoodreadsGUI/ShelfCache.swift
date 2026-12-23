@@ -45,8 +45,9 @@ enum ShelfCache {
         return Cached(entries: ShelfTitles.apply(cached.entries), fetched: cached.fetched)
     }
 
-    static func write(_ entries: [ShelfEntry], for shelf: Shelf) {
-        let payload = Cached(entries: entries, fetched: Date())
+    /// `fetched` is when Goodreads gave the shelf: a change made here doesn't make it newer.
+    static func write(_ entries: [ShelfEntry], for shelf: Shelf, fetched: Date = Date()) {
+        let payload = Cached(entries: entries, fetched: fetched)
         guard let data = try? JSONEncoder().encode(payload) else { return }
         try? data.write(to: file(for: shelf), options: .atomic)
         SpotlightIndex.update(entries, shelf: shelf)

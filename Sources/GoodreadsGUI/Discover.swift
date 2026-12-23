@@ -297,7 +297,7 @@ struct DiscoverPane: View {
                let entry = ShelfCache.read(.wantToRead)?.entries.first(where: {
                    $0.bookID == last.item.book.goodreadsID || Candidate.key($0.title) == last.item.id
                }) {
-                await model.remove(entry)
+                await model.remove(entry, from: .wantToRead)
             }
         }
     }

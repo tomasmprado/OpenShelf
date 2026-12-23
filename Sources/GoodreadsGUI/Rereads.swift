@@ -11,6 +11,9 @@ enum ReadDates {
             : date.formatted(.dateTime.month(.wide).year())
     }
 
+    /// A date the way Goodreads writes it, "Dec 02, 2026".
+    static func goodreads(_ date: Date) -> String { Suggestions.dateFormats[0].string(from: date) }
+
     static func split(_ cell: String) -> [String] {
         newestFirst(cell.matches(of: /[A-Z][a-z]{2} \d{1,2}, \d{4}|[A-Z][a-z]{2} \d{4}|\d{4}-\d{2}-\d{2}|\d{4}/)
             .map { String($0.output) })

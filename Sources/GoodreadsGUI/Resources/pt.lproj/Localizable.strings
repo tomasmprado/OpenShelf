@@ -1,14 +1,12 @@
 /* European Portuguese. Keys are the English text as written in the code;
    %@ is text and %lld a number, in the same order as in the key. */
 
-" (couldn't confirm — check the shelf)" = " (não foi possível confirmar — verifica a estante)";
 " Add a free API key in Settings — the shared tier is out of quota." = " Adiciona uma chave de API gratuita nas Definições — a quota partilhada esgotou.";
 " at %lld★" = " com %lld★";
 "%@ %@" = "%@ %@";
 "%@ failed: %@" = "%@ falhou: %@";
 "%@ Reading Goal" = "Objetivo de leitura de %@";
 "%@: %@" = "%@: %@";
-"%@: you're signed out. Sign in and try again." = "%@: a sessão terminou. Inicia sessão e tenta outra vez.";
 "%@; %@" = "%@; %@";
 "%lld" = "%lld";
 "%lld ahead of schedule" = "%lld à frente do previsto";
@@ -63,16 +61,9 @@
 "Couldn't read this author's page." = "Não foi possível ler a página deste autor.";
 "Couldn't read this profile." = "Não foi possível ler este perfil.";
 "Couldn’t find “%@” on Goodreads." = "Não foi possível encontrar “%@” no Goodreads.";
-"Couldn’t finish “%@”: %@" = "Não foi possível terminar “%@”: %@";
-"Couldn’t move “%@”" = "Não foi possível mover “%@”";
-"Couldn’t rate “%@”: %@" = "Não foi possível classificar “%@”: %@";
 "Couldn’t read your Read shelf: %@" = "Não foi possível ler a tua estante Lidos: %@";
 "Couldn’t read your shelf list: %@" = "Não foi possível ler a tua lista de estantes: %@";
-"Couldn’t remove “%@”" = "Não foi possível remover “%@”";
 "Couldn’t save the export: %@" = "Não foi possível guardar a exportação: %@";
-"Couldn’t shelve “%@”" = "Não foi possível pôr “%@” na estante";
-"Couldn’t undo" = "Não foi possível anular";
-"Couldn’t update progress: %@" = "Não foi possível atualizar o progresso: %@";
 "Counting your books…" = "A contar os teus livros…";
 "Currently Reading" = "A Ler";
 "Currently reading" = "A ler";
@@ -194,9 +185,7 @@
 "Reload your Read shelf" = "Recarregar a estante Lidos";
 "Remove from Shelf" = "Remover da estante";
 "Removed “%@” from %@." = "“%@” removido de %@.";
-"Removed “%@” from %@.%@" = "“%@” removido de %@.%@";
 "Request failed." = "O pedido falhou.";
-"Restored “%@” to %@." = "“%@” reposto em %@.";
 "Review (optional)" = "Crítica (opcional)";
 "Saved data" = "Dados guardados";
 "Script failed: %@ (first attempt: %@)" = "O script falhou: %@ (primeira tentativa: %@)";
@@ -207,7 +196,6 @@
 "See %@’s profile" = "Ver o perfil de %@";
 "Shelves" = "Estantes";
 "Shelves, book pages, friends and covers are saved so the app opens instantly. Clearing it is safe: everything is fetched again the next time you open it." = "Estantes, páginas de livros, amigos e capas ficam guardados para a app abrir logo. Limpar é seguro: tudo é carregado de novo da próxima vez que abrires.";
-"Sign in first — click Log In below." = "Inicia sessão primeiro — clica em Iniciar sessão em baixo.";
 "Sign in to Goodreads" = "Iniciar sessão no Goodreads";
 "Sign Out" = "Terminar sessão";
 "Signed in" = "Sessão iniciada";
@@ -249,8 +237,6 @@
 "Writing file…" = "A escrever o ficheiro…";
 "Year" = "Ano";
 "Your Ratings" = "As tuas classificações";
-"“%@” %@ %@%@" = "“%@” %@ %@%@";
-"“%@” → %@%@" = "“%@” → %@%@";
 "↑↓ to pick · ⌘1 Want to Read · ⌘2 Currently Reading · ⌘3 Read" = "↑↓ para escolher · ⌘1 Quero Ler · ⌘2 A Ler · ⌘3 Lidos";
 "⌥Space closes this too" = "⌥Espaço também fecha isto";
 
@@ -397,9 +383,7 @@
 "Couldn't read the Reading Challenge page." = "Não foi possível ler a página do Reading Challenge.";
 "Couldn’t open Apple Books’ highlights." = "Não foi possível abrir os destaques do Apple Books.";
 "Couldn’t read the backup: %@" = "Não foi possível ler a cópia: %@";
-"Couldn’t resume “%@”" = "Não foi possível retomar “%@”";
 "Couldn’t save the backup: %@" = "Não foi possível guardar a cópia: %@";
-"Couldn’t stop reading “%@”" = "Não foi possível deixar de ler “%@”";
 "Forget" = "Esquecer";
 "Friends Who Read This" = "Amigos que leram";
 "From" = "De";
@@ -921,8 +905,6 @@
 "week’s goal met" = "meta da semana cumprida";
 "days this week" = "dias esta semana";
 "Right-click to change the weekly goal" = "Clica com o botão direito para mudar a meta semanal";
-"Sending %lld changes to Goodreads…" = "A enviar %lld alterações para o Goodreads…";
-"%lld changes will go to Goodreads when you’re online" = "%lld alterações vão para o Goodreads quando tiveres internet";
 "Couldn’t sync “%@”: %@" = "Não foi possível sincronizar “%1$@”: %2$@";
 "Something different, to see if you like it" = "Algo diferente, para ver se gostas";
 "Every day" = "Todos os dias";
@@ -1075,6 +1057,11 @@
 "Remove…" = "Remover…";
 "Remove %@ from %@?" = "Remover %1$@ de %2$@?";
 "Removed from %@: %@" = "Removidos de %1$@: %2$@";
-"%lld of %lld done." = "Feitos %1$lld de %2$lld.";
 "Change" = "Mudar";
 "Goodreads is checking that you’re not a robot. Try again in a few minutes; if it goes on, turn on the Browser button in Settings → Troubleshooting and finish the check there." = "O Goodreads está a confirmar que não és um robô. Tenta outra vez daqui a uns minutos; se continuar, liga o botão Browser em Definições → Resolução de problemas e completa lá a verificação.";
+
+/* 3.7: changes at once, better suggestions */
+"Couldn’t sync %lld changes. The first: %@" = "Não foi possível sincronizar %1$lld alterações. A primeira: %2$@";
+"Goodreads doesn’t have your last changes yet, so what you see is what’s saved here." = "O Goodreads ainda não recebeu as tuas últimas alterações, por isso vês o que está guardado aqui.";
+"Because you want to read %@" = "Porque queres ler %@";
+"Click to move the map and zoom in" = "Clica para mover e ampliar o mapa";

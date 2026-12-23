@@ -79,6 +79,7 @@ struct UpdateProgressIntent: AppIntent {
             throw AppError(verbatim: String(localized: "That book isn’t on Currently Reading any more."))
         }
         await model.updateProgress(entry, percent: percent, page: nil, note: "")
+        await model.sendOutbox()
         if let status = model.status, status.isError { throw AppError(verbatim: status.text) }
         return .result(dialog: "\(book.title): \(percent)%")
     }
@@ -104,8 +105,8 @@ struct MarkReadIntent: AppIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let model = try await readyModel()
         await model.finish(bookID: book.id, title: book.title, rating: rating, dateRead: Date(), note: "")
+        await model.sendOutbox()
         if let status = model.status, status.isError { throw AppError(verbatim: status.text) }
-        await model.loadCurrentlyReading(force: true)
         return .result(dialog: "\(model.status?.text ?? book.title)")
     }
 }

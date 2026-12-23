@@ -33,6 +33,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         ReadingReminder.reschedule()
     }
 
+    /// The last changes get a moment to reach Goodreads; any that don't go on the next launch.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !Outbox.shared.queue.isEmpty, Connectivity.shared.isOnline else { return .terminateNow }
+        Task {
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await LibraryModel.shared.sendOutbox() }
+                group.addTask { try? await Task.sleep(for: .seconds(8)) }
+                await group.next()
+                sender.reply(toApplicationShouldTerminate: true)
+            }
+        }
+        return .terminateLater
+    }
+
     // MARK: - Notifications
 
     /// Show notifications even while the app is in front.

@@ -69,17 +69,20 @@ enum Suggestions {
         }
     }
 
+    /// Making one costs more than a hundred times what using it does, and
+    /// shelves are sorted by date.
+    static let dateFormats: [DateFormatter] = ["MMM dd, yyyy", "MMM d, yyyy", "MMM yyyy", "yyyy-MM-dd"].map { format in
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .autoupdatingCurrent
+        formatter.dateFormat = format
+        return formatter
+    }
+
     /// The table prints dates as "Aug 12, 2026", sometimes without the day.
     static func parseDate(_ text: String) -> Date? {
-        let formats = ["MMM dd, yyyy", "MMM d, yyyy", "MMM yyyy", "yyyy-MM-dd"]
-
-        for format in formats {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = format
-            if let date = formatter.date(from: text) { return date }
-        }
-        return nil
+        guard !text.isEmpty else { return nil }
+        return dateFormats.lazy.compactMap { $0.date(from: text) }.first
     }
 
     /// Two spellings of one author ("Agatha Christie" vs "Christie, Agatha")

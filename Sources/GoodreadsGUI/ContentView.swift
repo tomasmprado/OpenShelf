@@ -32,12 +32,15 @@ struct ContentView: View {
             }
         }
         .task {
-            model.refreshUpNext()
-            await model.checkSession()
+            // What's saved shows now; Goodreads is asked meanwhile, which takes seconds.
+            async let session: Void = model.checkSession()
             if model.isHome {
-                await model.buildSuggestions()
                 await model.loadCurrentlyReading()
+                await model.buildSuggestions()
+            } else {
+                model.refreshUpNext()
             }
+            await session
             await model.warmUp()
         }
         .task { await model.checkForUpdate() }
@@ -1113,12 +1116,12 @@ private struct ShelfPane: View {
         picked.formSymmetricDifference([item.id])
     }
 
-    private func change(_ done: @escaping (Int) -> String, _ action: @escaping (ShelfEntry) async -> Void) {
+    private func change(_ done: (Int) -> String, _ action: @escaping (ShelfEntry) async -> Void) {
         let entries = pickedEntries
+        let done = done(entries.count)
         Task {
             await model.forEach(entries, done: done, action)
-            picked = []
-            if model.status?.isError != true { selecting = false }
+            selecting = false
         }
     }
 
@@ -1128,39 +1131,33 @@ private struct ShelfPane: View {
     private var selectionBar: some View {
         let entries = pickedEntries
         return HStack(spacing: 12) {
-            if let batch = model.batch {
-                ProgressView(value: Double(batch.done), total: Double(batch.total)).frame(width: 140)
-                Text("\(batch.done) of \(batch.total)").appFont(size: 12).monospacedDigit().foregroundStyle(.secondary)
-                Spacer()
-            } else {
-                Text("Selected: \(entries.count)").appFont(size: 13, design: .serif)
-                Button(picked.count < items.count ? String(localized: "Select All") : String(localized: "Select None")) {
-                    picked = picked.count < items.count ? Set(items.map(\.id)) : []
-                }
-                .textLink()
-                Spacer()
-                Group {
-                    Menu("Move to") {
-                        ForEach(model.shelves.filter { $0.name != model.currentShelf?.name }) { shelf in
-                            Button(shelf.title) {
-                                change({ "\(Self.books($0)) → \(shelf.title)" }) { await model.move($0, to: shelf) }
-                            }
-                        }
-                    }
-                    Menu("Rate") {
-                        ForEach((1...5).reversed(), id: \.self) { stars in
-                            Button("\(stars) ★ — \(StarPicker.phrase(stars))") {
-                                change({ "\(Self.books($0)) · \(stars)★" }) { await model.rate($0, stars: stars) }
-                            }
-                        }
-                    }
-                    AtHomeMenu(model: model, books: entries.map(\.asBook)) { model.activeSheet = .place(entries.map(\.asBook)) }
-                    Button("Remove…", role: .destructive) { confirmingRemoval = true }
-                }
-                .fixedSize()
-                .disabled(entries.isEmpty)
-                Button("Done") { selecting = false }.keyboardShortcut(.cancelAction)
+            Text("Selected: \(entries.count)").appFont(size: 13, design: .serif)
+            Button(picked.count < items.count ? String(localized: "Select All") : String(localized: "Select None")) {
+                picked = picked.count < items.count ? Set(items.map(\.id)) : []
             }
+            .textLink()
+            Spacer()
+            Group {
+                Menu("Move to") {
+                    ForEach(model.shelves.filter { $0.name != model.currentShelf?.name }) { shelf in
+                        Button(shelf.title) {
+                            change({ "\(Self.books($0)) → \(shelf.title)" }) { await model.move($0, to: shelf) }
+                        }
+                    }
+                }
+                Menu("Rate") {
+                    ForEach((1...5).reversed(), id: \.self) { stars in
+                        Button("\(stars) ★ — \(StarPicker.phrase(stars))") {
+                            change({ "\(Self.books($0)) · \(stars)★" }) { await model.rate($0, stars: stars) }
+                        }
+                    }
+                }
+                AtHomeMenu(model: model, books: entries.map(\.asBook)) { model.activeSheet = .place(entries.map(\.asBook)) }
+                Button("Remove…", role: .destructive) { confirmingRemoval = true }
+            }
+            .fixedSize()
+            .disabled(entries.isEmpty)
+            Button("Done") { selecting = false }.keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, 20).padding(.vertical, 10)
         .confirmationDialog("Remove \(Self.books(entries.count)) from \(model.currentShelf?.title ?? "")?", isPresented: $confirmingRemoval) {
@@ -1286,7 +1283,7 @@ private struct ShelfPane: View {
 
             Toggle(isOn: $selecting) { Label("Select", systemImage: "checkmark.circle") }
                 .help("Select several books to move, rate or remove (or ⌘-click one)")
-                .disabled(model.visibleEntries.isEmpty || model.batch != nil)
+                .disabled(model.visibleEntries.isEmpty)
 
             Menu {
                 Picker("Sort", selection: $model.sortOrder) {
@@ -1683,7 +1680,7 @@ private struct SidebarStatus: View {
     private var content: some View {
             if !outbox.queue.isEmpty {
                 Label(outbox.isSending ? String(localized: "Sending \(outbox.queue.count) changes to Goodreads…")
-                                       : String(localized: "\(outbox.queue.count) changes will go to Goodreads when you’re online"),
+                                       : String(localized: "\(outbox.queue.count) changes still to go to Goodreads"),
                       systemImage: outbox.isSending ? "arrow.triangle.2.circlepath" : "tray.and.arrow.up")
                     .appFont(size: 10)
                     .foregroundStyle(.secondary)

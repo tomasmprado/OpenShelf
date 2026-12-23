@@ -243,12 +243,9 @@ extension LibraryModel {
 /// Stats: a world map of where your authors are from.
 struct AuthorsMapCard: View {
     @ObservedObject var model: LibraryModel
-    @State private var region = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 25, longitude: 10),
-                                                   span: MKCoordinateSpan(latitudeDelta: 140, longitudeDelta: 300))
 
     var body: some View {
         let tally = model.countryTally
-        let most = max(1, tally.first?.books ?? 1)
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("Authors’ Countries").heading()
@@ -268,20 +265,10 @@ struct AuthorsMapCard: View {
                     .appFont(size: 12).foregroundStyle(.secondary)
             } else {
                 HStack(alignment: .top, spacing: 32) {
-                    Map(coordinateRegion: $region, interactionModes: [.pan, .zoom], annotationItems: tally) { item in
-                        MapAnnotation(coordinate: CLLocationCoordinate2D(latitude: item.country.latitude,
-                                                                         longitude: item.country.longitude)) {
-                            let size = 10 + 26 * sqrt(Double(item.books) / Double(most))
-                            Circle().fill(Color.rubric.opacity(0.85))
-                                .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
-                                .frame(width: size, height: size)
-                                .help("\(item.country.displayName): \(item.books)")
-                        }
-                    }
-                    .mutedMap()
-                    .frame(height: 240)
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-                    .frame(maxWidth: .infinity)
+                    AuthorsMap(tally: tally)
+                        .frame(height: 240)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .frame(maxWidth: .infinity)
 
                     ScrollView {
                         VStack(alignment: .leading, spacing: 10) {
@@ -302,6 +289,70 @@ struct AuthorsMapCard: View {
             Task { await model.loadAuthorCountries(lookUp: true) }
         }
     }
+}
+
+/// A live map goes on drawing, and using the processor, for as long as it's on
+/// screen, even untouched. So this is a picture of one until it's clicked, and
+/// again once you leave the app.
+private struct AuthorsMap: View {
+    let tally: [AuthorCountries.Tally]
+    @Environment(\.colorScheme) private var scheme
+    @State private var picture: MKMapSnapshotter.Snapshot?
+    @State private var exploring = false
+    @State private var region = Self.world
+
+    private static let world = MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: 25, longitude: 10),
+                                                  span: MKCoordinateSpan(latitudeDelta: 140, longitudeDelta: 300))
+
+    var body: some View {
+        GeometryReader { geo in
+            if exploring {
+                Map(coordinateRegion: $region, interactionModes: [.pan, .zoom], annotationItems: tally) { item in
+                    MapAnnotation(coordinate: item.country.coordinate) { dot(item) }
+                }
+                .mutedMap()
+            } else {
+                ZStack(alignment: .topLeading) {
+                    Color.primary.opacity(0.05)
+                    if let picture {
+                        Image(nsImage: picture.image)
+                        ForEach(tally) { dot($0).position(picture.point(for: $0.country.coordinate)) }
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { exploring = true }
+                .help("Click to move the map and zoom in")
+                .task(id: "\(geo.size) \(scheme)") {
+                    try? await Task.sleep(for: .milliseconds(picture == nil ? 0 : 200))     // still being resized
+                    guard !Task.isCancelled, geo.size.width > 0 else { return }
+                    let options = MKMapSnapshotter.Options()
+                    options.region = Self.world
+                    options.size = geo.size
+                    options.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
+                    options.pointOfInterestFilter = .excludingAll
+                    if #available(macOS 14, *) {
+                        let muted = MKStandardMapConfiguration(emphasisStyle: .muted)
+                        muted.pointOfInterestFilter = .excludingAll
+                        options.preferredConfiguration = muted
+                    }
+                    if let taken = try? await MKMapSnapshotter(options: options).start() { picture = taken }
+                }
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in exploring = false }
+    }
+
+    private func dot(_ item: AuthorCountries.Tally) -> some View {
+        let size = 10 + 26 * sqrt(Double(item.books) / Double(max(1, tally.first?.books ?? 1)))
+        return Circle().fill(Color.rubric.opacity(0.85))
+            .overlay(Circle().stroke(Color.white.opacity(0.8), lineWidth: 1))
+            .frame(width: size, height: size)
+            .help("\(item.country.displayName): \(item.books)")
+    }
+}
+
+private extension AuthorCountry {
+    var coordinate: CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 }
 
 private extension View {

@@ -51,7 +51,8 @@ final class LibraryModel: ObservableObject {
     // Chrome
     @Published var busyBookID: String?
     @Published var status: Status?
-    @Published var loggedIn = false
+    /// As it was last time until Goodreads has answered, so nothing waits for that.
+    @Published var loggedIn = UserDefaults.standard.bool(forKey: WebSession.signedInKey)
 
     /// A just-completed remove or move, offered back for ~8 seconds — see
     /// `offerUndo`.
@@ -274,6 +275,7 @@ final class LibraryModel: ObservableObject {
     private var shelfTask: Task<Void, Never>?
     private var searchCache: [String: (date: Date, books: [Book])] = [:]
     private var didWarmUp = false
+    var isFillingQuietly = false
     private let debounce = Duration.milliseconds(250)
 
     var isHome: Bool { selection == .home }
@@ -301,8 +303,6 @@ final class LibraryModel: ObservableObject {
     @Published var queueDates: [String: Date] = [:]
     /// What you're reading, then your Want to Read order: the outlines on the year's shelf.
     @Published var booksToCome: [ShelfEntry] = []
-    /// A change to several books: how many are done, of how many.
-    @Published var batch: (done: Int, total: Int)?
 
     /// For the "By authors you love" smart list, from the Read shelf.
     @Published var favouriteAuthors: Set<String> = []
@@ -473,6 +473,7 @@ final class LibraryModel: ObservableObject {
         loggedIn = await WebSession.shared.refreshSignInState()
         status = Status(text: loggedIn ? String(localized: "Signed in.") : String(localized: "Still signed out."), isError: !loggedIn)
         if loggedIn {
+            await sendOutbox()
             await refreshShelfList()
             if currentShelf != nil { await loadShelf(force: true) }
         }
@@ -501,7 +502,7 @@ final class LibraryModel: ObservableObject {
         indexCachedShelves()
         for shelf in Shelf.builtIn where ShelfCache.read(shelf) == nil {
             guard !Task.isCancelled else { return }
-            if let entries = try? await ShelfLibrary.load(shelf) {
+            if let entries = try? await ShelfLibrary.mine(shelf, maxAge: 60) {
                 ShelfCache.write(entries, for: shelf)
                 setCount(entries.count, for: shelf)
             }
@@ -518,6 +519,7 @@ final class LibraryModel: ObservableObject {
         await loadChallenge()
         friendsBooks = await FriendsBooks.index()
         if FriendsBooks.isStale(friendsBooks) { await syncFriendsBooks() }
+        await fillQuietly()
     }
 
     /// Reads every friend's Read and Currently Reading shelves.
@@ -578,6 +580,7 @@ final class LibraryModel: ObservableObject {
         shelfEntries = []
         shelves = Shelf.builtIn
         ShelfCache.clear()
+        ShelfLibrary.forgetAnswers()
         await DataCache.shared.clear()
         ImageMemoryCache.shared.removeAll()
         SpineColours.shared.clear()
@@ -600,16 +603,6 @@ final class LibraryModel: ObservableObject {
     private func bumpCount(_ delta: Int, for shelf: Shelf) {
         guard let index = shelves.firstIndex(where: { $0.name == shelf.name }) else { return }
         shelves[index].count = max(0, (shelves[index].count ?? 0) + delta)
-    }
-
-    /// Only bumps when the cached copy of `shelf` doesn't already have this
-    /// book — shelving something already on the shelf (the common outcome of
-    /// re-rating, or moving a book to a shelf it's already on) shouldn't
-    /// inflate the count. Imperfect when the cache is stale, but a real
-    /// improvement over bumping unconditionally on every write.
-    private func bumpCountIfNew(bookID: String, shelf: Shelf) {
-        let alreadyThere = ShelfCache.read(shelf)?.entries.contains { $0.bookID == bookID } ?? false
-        if !alreadyThere { bumpCount(1, for: shelf) }
     }
 
     func refreshShelfList() async {
@@ -643,8 +636,8 @@ final class LibraryModel: ObservableObject {
             await loadShelf()
         case .home:
             refreshUpNext()
-            await buildSuggestions()
             await loadCurrentlyReading()
+            await buildSuggestions()
         case .suggestions:
             await loadNewReleases()
             await loadSeries()
@@ -714,7 +707,7 @@ final class LibraryModel: ObservableObject {
 
         if readEntries.isEmpty || force || stale {
             do {
-                readEntries = try await ShelfLibrary.load(.read)
+                readEntries = try await ShelfLibrary.mine(.read, maxAge: force ? 0 : 60)
                 ShelfCache.write(readEntries, for: .read)
                 setCount(readEntries.count, for: .read)
             } catch {
@@ -769,7 +762,7 @@ final class LibraryModel: ObservableObject {
         isLoadingCurrentlyReading = true
         defer { isLoadingCurrentlyReading = false }
 
-        if var fetched = try? await ShelfLibrary.load(.currentlyReading) {
+        if var fetched = try? await ShelfLibrary.mine(.currentlyReading, maxAge: force ? 0 : 60) {
             await backfillProgress(into: &fetched)
             currentlyReading = fetched
             ShelfCache.write(fetched, for: .currentlyReading)
@@ -784,6 +777,7 @@ final class LibraryModel: ObservableObject {
     /// feed's Currently Reading widget does. Best-effort: a failure here
     /// just leaves entries showing no progress, same as before this existed.
     private func backfillProgress(into entries: inout [ShelfEntry]) async {
+        for i in entries.indices { entries[i].progress = currentlyReading.first { $0.bookID == entries[i].bookID }?.progress }
         guard let progress = try? await ShelfService.currentProgress(), !progress.isEmpty else { return }
         for i in entries.indices {
             if let percent = progress[entries[i].bookID] {
@@ -876,7 +870,7 @@ final class LibraryModel: ObservableObject {
 
         isLoadingStats = true
         defer { isLoadingStats = false }
-        if let entries = try? await ShelfLibrary.load(.read) {
+        if let entries = try? await ShelfLibrary.mine(.read, maxAge: force ? 0 : 60) {
             ShelfCache.write(entries, for: .read)
             setCount(entries.count, for: .read)
             readingStats = ReadingStats.compute(from: entries, extras: extras)
@@ -1075,7 +1069,7 @@ final class LibraryModel: ObservableObject {
 
             var mine = ShelfCache.read(.read)?.entries ?? []
             if mine.isEmpty {
-                mine = try await ShelfLibrary.load(.read)
+                mine = try await ShelfLibrary.mine(.read, maxAge: 60)
                 ShelfCache.write(mine, for: .read)
             }
             let others = shelves.filter { $0.name != Shelf.read.name }
@@ -1143,13 +1137,13 @@ final class LibraryModel: ObservableObject {
         shelfTask?.cancel()
         let task = Task { [weak self] in
             guard let self else { return }
-            await self.performLoad(of: shelf)
+            await self.performLoad(of: shelf, maxAge: force ? 0 : 60)
         }
         shelfTask = task
         await task.value
     }
 
-    private func performLoad(of shelf: Shelf) async {
+    private func performLoad(of shelf: Shelf, maxAge: TimeInterval) async {
         bookExtras = await BookExtras.all()
         if !isCheckingPrices { offers = PriceWatch.offers(await PriceWatch.saved()) }
         favouriteAuthors = ShelfFilters.favouriteAuthors(in: ShelfCache.read(.read)?.entries ?? [])
@@ -1170,7 +1164,7 @@ final class LibraryModel: ObservableObject {
         }
 
         do {
-            var fetched = try await ShelfLibrary.load(shelf) { [weak self] count, pages in
+            var fetched = try await ShelfLibrary.mine(shelf, maxAge: maxAge) { [weak self] count, pages in
                 guard let self else { return }
                 self.loadProgress = pages > 1 ? String(localized: "\(count) of ~\(pages * ShelfLibrary.perPage) so far…") : nil
             }
@@ -1227,263 +1221,140 @@ final class LibraryModel: ObservableObject {
         await pending.action()
     }
 
-    /// A trailing note for a status message when a write succeeded but its
-    /// own read-back verification was inconclusive — see
-    /// `ShelfService.WriteVerification`. Silent on `.confirmed`, since that's
-    /// the ordinary case and doesn't need calling out.
-    /// Sends a change to Goodreads — or, with no connection, keeps it in the
-    /// outbox to send once you're back online, and carries on as if it went
-    /// through (the caches and the screen change straight away).
-    private func sendOrQueue<T>(_ change: PendingChange, queued: T, _ send: () async throws -> T) async throws -> T {
-        if !Connectivity.shared.isOnline {
-            Outbox.shared.add(change)
-            return queued
+    /// Shows `change` at once and leaves it with the outbox: Goodreads takes
+    /// seconds to answer, and nothing on screen needs to wait for it. `book`
+    /// is for one that isn't on any shelf yet.
+    private func make(_ change: PendingChange, book: ShelfEntry? = nil) {
+        var before: [String: ShelfCache.Cached] = [:]
+        for shelf in shelves { before[shelf.name] = ShelfCache.read(shelf) }
+        let after = change.applied(to: before.mapValues(\.entries), book: book)
+        for shelf in shelves {
+            guard let old = before[shelf.name], let new = after[shelf.name], new != old.entries else { continue }
+            ShelfCache.write(new, for: shelf, fetched: old.fetched)
+            bumpCount(new.count - old.entries.count, for: shelf)
         }
-        do {
-            return try await send()
-        } catch where Outbox.isOffline(error) {
-            Outbox.shared.add(change)
-            return queued
+        switch change {
+        case .add(_, _, let shelf) where before[shelf] == nil: bumpCount(1, for: .fromSlug(shelf))
+        case .remove(_, _, let shelf) where before[shelf] == nil: bumpCount(-1, for: .fromSlug(shelf))
+        default: break
         }
+        if let shelf = currentShelf, let entries = after[shelf.name] { shelfEntries = entries }
+        if let entries = after[Shelf.currentlyReading.name], entries != currentlyReading {
+            currentlyReading = entries
+            ReadingReminder.reschedule()
+        }
+        if readingStats != nil, let read = after[Shelf.read.name], read != before[Shelf.read.name]?.entries {
+            readingStats = ReadingStats.compute(from: read, extras: bookExtras)
+        }
+        libraryCache = nil
+        refreshUpNext()
+
+        Outbox.shared.add(change)
+        if !loggedIn { activeSheet = .signIn }
+        Task { await sendOutbox() }
     }
 
-    /// Sends the changes made offline, then the screen can be refreshed.
+    /// Sends the changes waiting, and returns when they're through or can't
+    /// go for now. What Goodreads turns down is said, and taken back.
     func sendOutbox() async {
-        await Outbox.shared.send(using: shelves) { message in
-            status = Status(text: message, isError: true)
+        var refused: [String] = []
+        await Outbox.shared.send(using: shelves) { [weak self] change, error in
+            refused.append(error.localizedDescription)
+            self?.status = Status(text: refused.count == 1
+                ? String(localized: "Couldn’t sync “\(change.title)”: \(error.localizedDescription)")
+                : String(localized: "Couldn’t sync \(refused.count) changes. The first: \(refused[0])"), isError: true)
+        }
+        if !WebSession.shared.isSignedIn, !Outbox.shared.queue.isEmpty { loggedIn = false }
+        // Not waited for: whoever asked for a shelf may be waiting for this.
+        if !refused.isEmpty { Task { await rereadShelves() } }
+    }
+
+    /// Back to what Goodreads has, after it turned a change down.
+    private func rereadShelves() async {
+        for shelf in shelves where ShelfCache.read(shelf) != nil {
+            guard var entries = try? await ShelfLibrary.mine(shelf) else { continue }
+            if shelf.name == Shelf.currentlyReading.name {
+                await backfillProgress(into: &entries)
+                currentlyReading = entries
+                for entry in entries { if let book = abandoned[entry.bookID] { await forgetAbandoned(book) } }
+            }
+            ShelfCache.write(entries, for: shelf)
+            setCount(entries.count, for: shelf)
+            if currentShelf?.name == shelf.name { shelfEntries = entries }
+            if shelf.name == Shelf.read.name, readingStats != nil { readingStats = ReadingStats.compute(from: entries, extras: bookExtras) }
         }
     }
 
-    private func caveat(_ verification: ShelfService.WriteVerification) -> String {
-        verification == .unknown ? String(localized: " (couldn't confirm — check the shelf)") : ""
-    }
-
-    /// Every write action funnels its failure through here so a session that
-    /// silently expired — Goodreads' cookie can lapse without the app
-    /// hearing about it any other way — gets caught and re-prompted
-    /// immediately, rather than leaving `loggedIn` showing stale state until
-    /// the next explicit `checkSession()`. `WebSession.isSignedIn` is itself
-    /// only ever refreshed by an explicit check, so it can be just as stale;
-    /// the JS side's own `getDoc` throws the literal string "signed out" the
-    /// moment a fetch redirects to the sign-in page, and that's the more
-    /// immediate signal.
-    private func reportWriteFailure(_ prefix: String, error: Error) {
-        let message = error.localizedDescription
-        if !WebSession.shared.isSignedIn || message.localizedCaseInsensitiveContains("signed out") {
-            loggedIn = false
-            status = Status(text: String(localized: "\(prefix): you're signed out. Sign in and try again."), isError: true)
-            activeSheet = .signIn
-        } else {
-            status = Status(text: String(localized: "\(prefix): \(message)"), isError: true)
-        }
-    }
-
-    func remove(_ entry: ShelfEntry) async {
-        guard let shelf = currentShelf else { return }
-
-        busyBookID = entry.bookID
-        status = nil
-        defer { busyBookID = nil }
-
-        do {
-            let verification = try await sendOrQueue(.remove(bookID: entry.bookID, title: entry.title, shelf: shelf.name),
-                                                     queued: .confirmed) {
-                try await ShelfService.remove(bookID: entry.bookID, from: shelf)
-            }
-            shelfEntries.removeAll { $0.id == entry.id }
-            ShelfCache.write(shelfEntries, for: shelf)
-            setCount(shelfEntries.count, for: shelf)
-            status = Status(text: String(localized: "Removed “\(entry.title)” from \(shelf.title).\(caveat(verification))"), isError: false)
-
-            offerUndo(String(localized: "Undo remove of “\(entry.title)”")) { [weak self] in
-                await self?.restoreRemoved(entry, to: shelf)
-            }
-        } catch {
-            reportWriteFailure(String(localized: "Couldn’t remove “\(entry.title)”"), error: error)
-        }
-    }
-
-    /// Re-adds a book removed via `remove(_:)`, for the undo button. A plain
-    /// `ShelfService.add` — Goodreads doesn't distinguish "never shelved"
-    /// from "shelved, then removed", so this is exactly what re-shelving it
-    /// by hand would do.
-    private func restoreRemoved(_ entry: ShelfEntry, to shelf: Shelf) async {
-        do {
-            try await sendOrQueue(.add(bookID: entry.bookID, title: entry.title, shelf: shelf.name), queued: .confirmed) {
-                try await ShelfService.add(bookID: entry.bookID, to: shelf)
-            }
-            bumpCountIfNew(bookID: entry.bookID, shelf: shelf)
-            if currentShelf?.name == shelf.name, !shelfEntries.contains(where: { $0.id == entry.id }) {
-                shelfEntries.append(entry)
-                ShelfCache.write(shelfEntries, for: shelf)
-                setCount(shelfEntries.count, for: shelf)
-            }
-            status = Status(text: String(localized: "Restored “\(entry.title)” to \(shelf.title)."), isError: false)
-        } catch {
-            reportWriteFailure(String(localized: "Couldn’t undo"), error: error)
-        }
-    }
-
-    /// Removes `entry` from `shelf` without assuming it's the shelf pane
-    /// currently on screen — used to undo a "move to a custom shelf" (a
-    /// stacking add, not a move), which can be triggered from Search or
-    /// Suggestions just as easily as from a shelf pane.
-    private func removeFromShelf(_ entry: ShelfEntry, shelf: Shelf, successText: String) async {
-        do {
-            try await sendOrQueue(.remove(bookID: entry.bookID, title: entry.title, shelf: shelf.name), queued: .confirmed) {
-                try await ShelfService.remove(bookID: entry.bookID, from: shelf)
-            }
-            bumpCount(-1, for: shelf)
-            if currentShelf?.name == shelf.name {
-                shelfEntries.removeAll { $0.id == entry.id }
-                ShelfCache.write(shelfEntries, for: shelf)
-                setCount(shelfEntries.count, for: shelf)
-            }
-            status = Status(text: successText, isError: false)
-        } catch {
-            reportWriteFailure(String(localized: "Couldn’t undo"), error: error)
+    /// Takes `entry` off `from`, or off the shelf on screen.
+    func remove(_ entry: ShelfEntry, from: Shelf? = nil) async {
+        guard let shelf = from ?? currentShelf else { return }
+        make(.remove(bookID: entry.bookID, title: entry.title, shelf: shelf.name))
+        status = Status(text: String(localized: "Removed “\(entry.title)” from \(shelf.title)."), isError: false)
+        offerUndo(String(localized: "Undo remove of “\(entry.title)”")) { [weak self] in
+            self?.make(.add(bookID: entry.bookID, title: entry.title, shelf: shelf.name), book: entry)
         }
     }
 
     /// The three built-in shelves are exclusive, so adding to one moves it.
     /// Custom shelves stack instead, and the book stays where it was.
     func move(_ entry: ShelfEntry, to shelf: Shelf) async {
-        busyBookID = entry.bookID
-        status = nil
-        defer { busyBookID = nil }
+        let previous = currentShelf
+        make(.add(bookID: entry.bookID, title: entry.title, shelf: shelf.name), book: entry)
+        let verb = shelf.isExclusive ? "→" : String(localized: "also on")
+        status = Status(text: "“\(entry.title)” \(verb) \(shelf.title)", isError: false)
 
-        let previousShelf = currentShelf
-        do {
-            let verification = try await sendOrQueue(.add(bookID: entry.bookID, title: entry.title, shelf: shelf.name),
-                                                     queued: .confirmed) {
-                try await ShelfService.add(bookID: entry.bookID, to: shelf)
+        if let previous, previous.isExclusive, shelf.isExclusive, previous.name != shelf.name {
+            offerUndo(String(localized: "Undo move of “\(entry.title)”")) { [weak self] in
+                self?.make(.add(bookID: entry.bookID, title: entry.title, shelf: previous.name), book: entry)
             }
-            bumpCountIfNew(bookID: entry.bookID, shelf: shelf)
-
-            var movedAwayFrom: Shelf?
-            if let current = previousShelf, current.isExclusive, shelf.isExclusive,
-               current.name != shelf.name {
-                shelfEntries.removeAll { $0.id == entry.id }
-                ShelfCache.write(shelfEntries, for: current)
-                setCount(shelfEntries.count, for: current)
-                movedAwayFrom = current
+        } else if !shelf.isExclusive {
+            offerUndo(String(localized: "Undo")) { [weak self] in
+                self?.make(.remove(bookID: entry.bookID, title: entry.title, shelf: shelf.name))
             }
-            let verb = shelf.isExclusive ? "→" : String(localized: "also on")
-            status = Status(text: String(localized: "“\(entry.title)” \(verb) \(shelf.title)\(caveat(verification))"), isError: false)
-
-            if let movedAwayFrom {
-                offerUndo(String(localized: "Undo move of “\(entry.title)”")) { [weak self] in
-                    await self?.move(entry, to: movedAwayFrom)
-                }
-            } else if !shelf.isExclusive {
-                offerUndo(String(localized: "Undo")) { [weak self] in
-                    await self?.removeFromShelf(entry, shelf: shelf,
-                                                successText: String(localized: "Removed “\(entry.title)” from \(shelf.title)."))
-                }
-            }
-        } catch {
-            reportWriteFailure(String(localized: "Couldn’t move “\(entry.title)”"), error: error)
         }
     }
 
     func updateProgress(_ entry: ShelfEntry, percent: Int?, page: Int?, note: String) async {
-        busyBookID = entry.bookID
-        status = nil
-        defer { busyBookID = nil }
-
-        do {
-            let result = try await sendOrQueue(.progress(bookID: entry.bookID, title: entry.title,
-                                                         percent: percent, page: page, note: note),
-                                               queued: ShelfService.ProgressResult(percent: percent, page: page)) {
-                try await ShelfService.updateProgress(bookID: entry.bookID, percent: percent, page: page, note: note)
-            }
-            // Prefer what Goodreads actually recorded — a page-mode entry
-            // has no percent from the caller otherwise.
-            let resolvedPercent = result.percent ?? percent
-            if let resolvedPercent {
-                await ReadingPace.record(resolvedPercent, for: entry.bookID)
-                progressHistory = await ReadingPace.all()
-            }
-
-            if let index = shelfEntries.firstIndex(where: { $0.id == entry.id }) {
-                shelfEntries[index].progress = resolvedPercent
-            }
-            if let index = currentlyReading.firstIndex(where: { $0.id == entry.id }) {
-                currentlyReading[index].progress = resolvedPercent
-                ShelfCache.write(currentlyReading, for: .currentlyReading)
-                ReadingReminder.reschedule()
-            }
-            let amount = resolvedPercent.map { "\($0)%" } ?? page.map { String(localized: "page \($0)") } ?? String(localized: "progress")
-            status = Status(text: String(localized: "Updated “\(entry.title)” to \(amount)."), isError: false)
-        } catch {
-            status = Status(text: String(localized: "Couldn’t update progress: \(error.localizedDescription)"),
-                            isError: true)
+        // Goodreads works out the percentage of a page itself, once it has it.
+        let shown = percent ?? page.flatMap { page in
+            bookExtras[entry.bookID]?.pages.map { min(100, Int((Double(page) / Double($0) * 100).rounded())) }
         }
+        make(.progress(bookID: entry.bookID, title: entry.title, percent: percent, page: page, note: note))
+        if let shown {
+            // By page, the change itself says no percentage.
+            if let index = currentlyReading.firstIndex(where: { $0.bookID == entry.bookID }) { currentlyReading[index].progress = shown }
+            if let index = shelfEntries.firstIndex(where: { $0.bookID == entry.bookID }) { shelfEntries[index].progress = shown }
+            await ReadingPace.record(shown, for: entry.bookID)
+            progressHistory = await ReadingPace.all()
+        }
+        let amount = shown.map { "\($0)%" } ?? page.map { String(localized: "page \($0)") } ?? String(localized: "progress")
+        status = Status(text: String(localized: "Updated “\(entry.title)” to \(amount)."), isError: false)
     }
 
     /// Rating, date read and the Read shelf in one post.
-    func finish(bookID: String, title: String, rating: Int?, dateRead: Date?, note: String) async {
-        busyBookID = bookID
-        status = nil
-        defer { busyBookID = nil }
-
+    func finish(bookID: String, title: String, rating: Int?, dateRead: Date?, note: String, book: ShelfEntry? = nil) async {
         await EarlierReads.keepIfRereading(bookID)
-        do {
-            try await sendOrQueue(.finish(bookID: bookID, title: title, rating: rating, dateRead: dateRead, note: note),
-                                  queued: ()) {
-                try await ShelfService.finish(bookID: bookID, rating: rating, dateRead: dateRead, note: note)
-            }
-
-            await MyReviews.keep([bookID: note])
-            if !note.isEmpty { await ReviewDrafts.store.set(nil, for: bookID) }
-            bumpCountIfNew(bookID: bookID, shelf: .read)
-            if let current = currentShelf, current.isExclusive, current.name != "read" {
-                shelfEntries.removeAll { $0.bookID == bookID }
-                ShelfCache.write(shelfEntries, for: current)
-                setCount(shelfEntries.count, for: current)
-            }
-
-            let stars = rating.map { String(localized: " at \($0)★") } ?? ""
-            status = Status(text: String(localized: "Marked “\(title)” read\(stars)."), isError: false)
-        } catch {
-            status = Status(text: String(localized: "Couldn’t finish “\(title)”: \(error.localizedDescription)"),
-                            isError: true)
-        }
+        // A draft until Goodreads has it.
+        if !note.isEmpty { await ReviewDrafts.save(note, for: bookID) }
+        make(.finish(bookID: bookID, title: title, rating: rating, dateRead: dateRead, note: note), book: book)
+        let stars = rating.map { String(localized: " at \($0)★") } ?? ""
+        status = Status(text: String(localized: "Marked “\(title)” read\(stars)."), isError: false)
     }
 
     // MARK: - Several books at once
 
-    /// One change to each of `entries`, one after another, then a single
-    /// report and a single Undo. Stops if you leave the shelf: moving and
-    /// removing act on the one on screen.
-    func forEach(_ entries: [ShelfEntry], done: (Int) -> String, _ change: (ShelfEntry) async -> Void) async {
-        guard batch == nil, let shelf = currentShelf else { return }
-        defer { batch = nil }
+    /// One change to each of `entries`, then a single report and a single Undo.
+    func forEach(_ entries: [ShelfEntry], done: String, _ change: (ShelfEntry) async -> Void) async {
         var undos: [PendingUndo] = []
-        var failures: [String] = []
-        var count = 0
-        for (index, entry) in entries.enumerated() {
-            guard currentShelf?.name == shelf.name else { break }
-            batch = (index, entries.count)
+        for entry in entries {
             pendingUndo = nil
             await change(entry)
-            if let status, status.isError {
-                failures.append(status.text)
-                if !loggedIn { break }
-            } else {
-                count += 1
-                if let pendingUndo { undos.append(pendingUndo) }
-            }
+            if let pendingUndo { undos.append(pendingUndo) }
         }
-        let left = entries.count - count
-        status = left == 0 ? Status(text: done(count), isError: false)
-            : Status(text: [String(localized: "\(count) of \(entries.count) done."), failures.first].compactMap { $0 }.joined(separator: " "), isError: true)
+        status = Status(text: done, isError: false)
         pendingUndo = nil
         guard !undos.isEmpty else { return }
-        offerUndo(String(localized: "Undo")) { [weak self] in
-            for undo in undos.reversed() { await undo.action() }
-            if self?.currentShelf?.name == shelf.name { await self?.loadShelf(force: true) }
-        }
+        offerUndo(String(localized: "Undo")) { for undo in undos.reversed() { await undo.action() } }
     }
 
     // MARK: - Abandoned books
@@ -1491,59 +1362,23 @@ final class LibraryModel: ObservableObject {
     /// Stops reading `entry`: records it here, then moves it on Goodreads.
     func abandon(_ entry: ShelfEntry, reason: String,
                  destination: AbandonedBooks.Destination, alsoShelf: Shelf?) async {
-        busyBookID = entry.bookID
-        status = nil
-        defer { busyBookID = nil }
-
-        do {
-            switch destination {
-            case .wantToRead:
-                _ = try await ShelfService.add(bookID: entry.bookID, to: .wantToRead)
-                bumpCountIfNew(bookID: entry.bookID, shelf: .wantToRead)
-                bumpCount(-1, for: .currentlyReading)
-                if let alsoShelf {
-                    _ = try await ShelfService.add(bookID: entry.bookID, to: alsoShelf)
-                    bumpCountIfNew(bookID: entry.bookID, shelf: alsoShelf)
-                }
-            case .remove:
-                _ = try await ShelfService.remove(bookID: entry.bookID, from: .currentlyReading)
-                bumpCount(-1, for: .currentlyReading)
-            }
-        } catch {
-            reportWriteFailure(String(localized: "Couldn’t stop reading “\(entry.title)”"), error: error)
-            return
-        }
-
         await AbandonedBooks.add(AbandonedBook(entry: entry, reason: reason))
         abandoned = await AbandonedBooks.all()
-
-        currentlyReading.removeAll { $0.bookID == entry.bookID }
-        ShelfCache.write(currentlyReading, for: .currentlyReading)
-        if currentShelf?.name == Shelf.currentlyReading.name {
-            shelfEntries.removeAll { $0.bookID == entry.bookID }
-            ShelfCache.write(shelfEntries, for: .currentlyReading)
+        switch destination {
+        case .wantToRead:
+            make(.add(bookID: entry.bookID, title: entry.title, shelf: Shelf.wantToRead.name), book: entry)
+            if let alsoShelf { make(.add(bookID: entry.bookID, title: entry.title, shelf: alsoShelf.name), book: entry) }
+        case .remove:
+            make(.remove(bookID: entry.bookID, title: entry.title, shelf: Shelf.currentlyReading.name))
         }
-        ReadingReminder.reschedule()
         status = Status(text: String(localized: "Stopped reading “\(entry.title)”."), isError: false)
     }
 
     /// Back on Currently Reading, and off the abandoned list.
     func resumeAbandoned(_ book: AbandonedBook) async {
-        busyBookID = book.bookID
-        status = nil
-        defer { busyBookID = nil }
-
-        do {
-            _ = try await ShelfService.add(bookID: book.bookID, to: .currentlyReading)
-            bumpCountIfNew(bookID: book.bookID, shelf: .currentlyReading)
-        } catch {
-            reportWriteFailure(String(localized: "Couldn’t resume “\(book.title)”"), error: error)
-            return
-        }
-        await AbandonedBooks.remove(bookID: book.bookID)
-        abandoned = await AbandonedBooks.all()
+        make(.add(bookID: book.bookID, title: book.title, shelf: Shelf.currentlyReading.name), book: book.asEntry)
+        await forgetAbandoned(book)
         status = Status(text: String(localized: "“\(book.title)” is back on Currently Reading."), isError: false)
-        await loadCurrentlyReading(force: true)
     }
 
     /// Drops the record only; Goodreads isn't touched.
@@ -1563,27 +1398,9 @@ final class LibraryModel: ObservableObject {
     }
 
     /// Stars only — doesn't touch shelf membership. See `ShelfService.rate`.
-    @discardableResult
-    func rate(_ entry: ShelfEntry, stars: Int) async -> String? {
-        busyBookID = entry.bookID
-        status = nil
-        defer { busyBookID = nil }
-
-        do {
-            try await sendOrQueue(.rate(bookID: entry.bookID, title: entry.title, stars: stars), queued: ()) {
-                try await ShelfService.rate(bookID: entry.bookID, stars: stars)
-            }
-            if let index = shelfEntries.firstIndex(where: { $0.id == entry.id }) {
-                shelfEntries[index].rating = stars
-            }
-            if let shelf = currentShelf { ShelfCache.write(shelfEntries, for: shelf) }
-            status = Status(text: String(localized: "Rated “\(entry.title)” \(stars)★."), isError: false)
-            return nil
-        } catch {
-            status = Status(text: String(localized: "Couldn’t rate “\(entry.title)”: \(error.localizedDescription)"),
-                            isError: true)
-            return error.localizedDescription
-        }
+    func rate(_ entry: ShelfEntry, stars: Int) async {
+        make(.rate(bookID: entry.bookID, title: entry.title, stars: stars))
+        status = Status(text: String(localized: "Rated “\(entry.title)” \(stars)★."), isError: false)
     }
 
     // MARK: - Search results
@@ -1591,45 +1408,29 @@ final class LibraryModel: ObservableObject {
     /// Search results are identified by ISBN (Google Books has no concept of
     /// a Goodreads id), so every action against Goodreads resolves one first.
     func shelve(_ book: Book, to shelf: Shelf) async {
-        busyBookID = book.id
-        status = nil
-        defer { busyBookID = nil }
-
-        do {
-            let bookID = try await GoodreadsLookup.bookID(for: book)
-            let verification = try await ShelfService.add(bookID: bookID, to: shelf)
-            loggedIn = true
-            bumpCountIfNew(bookID: bookID, shelf: shelf)
-            status = Status(text: String(localized: "“\(book.title)” → \(shelf.title)\(caveat(verification))"), isError: false)
-        } catch {
-            if !WebSession.shared.isSignedIn {
-                status = Status(text: String(localized: "Sign in first — click Log In below."), isError: true)
-                activeSheet = .signIn
-            } else {
-                reportWriteFailure(String(localized: "Couldn’t shelve “\(book.title)”"), error: error)
-            }
-        }
+        guard let entry = await entry(for: book) else { return }
+        make(.add(bookID: entry.bookID, title: book.title, shelf: shelf.name), book: entry)
+        status = Status(text: "“\(book.title)” → \(shelf.title)", isError: false)
     }
 
-    /// The "Mark Read & Rate…" sheet for a search result — resolves to a
-    /// Goodreads id, then posts through the same call `finish(bookID:...)` uses.
+    /// The "Mark Read & Rate…" sheet for a search result.
     func finishBook(_ book: Book, rating: Int?, dateRead: Date?, note: String) async {
+        guard let entry = await entry(for: book) else { return }
+        await finish(bookID: entry.bookID, title: book.title, rating: rating, dateRead: dateRead, note: note, book: entry)
+    }
+
+    /// `book` as a shelf holds it, once its Goodreads id is known; says so when there's none.
+    private func entry(for book: Book) async -> ShelfEntry? {
         busyBookID = book.id
         status = nil
         defer { busyBookID = nil }
-
         do {
             let bookID = try await GoodreadsLookup.bookID(for: book)
-            await EarlierReads.keepIfRereading(bookID)
-            try await ShelfService.finish(bookID: bookID, rating: rating, dateRead: dateRead, note: note)
-            await MyReviews.keep([bookID: note])
-            if !note.isEmpty { await ReviewDrafts.store.set(nil, for: bookID) }
-            bumpCountIfNew(bookID: bookID, shelf: .read)
-            let stars = rating.map { String(localized: " at \($0)★") } ?? ""
-            status = Status(text: String(localized: "Marked “\(book.title)” read\(stars)."), isError: false)
+            return ShelfEntry(id: bookID, bookID: bookID, reviewID: nil, title: book.title, author: book.author,
+                              coverURLString: book.coverURL?.absoluteString, dateAdded: ReadDates.goodreads(Date()), isbn13: book.isbn)
         } catch {
-            status = Status(text: String(localized: "Couldn’t finish “\(book.title)”: \(error.localizedDescription)"),
-                            isError: true)
+            status = Status(text: String(localized: "Couldn’t find “\(book.title)” on Goodreads."), isError: true)
+            return nil
         }
     }
 
@@ -1674,7 +1475,7 @@ final class LibraryModel: ObservableObject {
         for shelf in shelves {
             exportProgress = String(localized: "Reading \(shelf.title)…")
             do {
-                let entries = try await ShelfLibrary.load(shelf)
+                let entries = try await ShelfLibrary.mine(shelf)
                 ShelfCache.write(entries, for: shelf)
                 rows.append((shelf, entries))
             } catch {

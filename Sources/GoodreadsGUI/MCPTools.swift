@@ -366,6 +366,7 @@ enum MCPTools {
                 throw AppError(verbatim: "Book \(id) isn’t on Currently Reading.")
             }
             await model.updateProgress(entry, percent: percent, page: page, note: args.string("note") ?? "")
+            await model.sendOutbox()
             try checkStatus(model)
             return model.status?.text ?? "Updated “\(entry.title)”."
         },
@@ -381,6 +382,7 @@ enum MCPTools {
             await model.finish(bookID: id, title: title, rating: args.int("rating").map { min(max($0, 1), 5) },
                                dateRead: ShelfEntry.finishDate(of: id, read: ShelfCache.read(.read)?.entries ?? []),
                                note: args.string("note") ?? "")
+            await model.sendOutbox()
             try checkStatus(model)
             await model.loadCurrentlyReading(force: true)
             await refresh([.read])
@@ -408,6 +410,7 @@ enum MCPTools {
         let model = LibraryModel.shared
         if !model.loggedIn { await model.checkSession() }
         guard model.loggedIn else { throw AppError(verbatim: "Sign in to Goodreads in OpenShelf first.") }
+        await model.sendOutbox()     // what you changed in the window goes first
         return model
     }
 
@@ -431,7 +434,7 @@ enum MCPTools {
     private static func entries(of shelf: Shelf, refresh: Bool) async throws -> ([ShelfEntry], Date) {
         if !refresh, let cached = ShelfCache.read(shelf) { return (cached.entries, cached.fetched) }
         try await requireSignIn()
-        let fetched = try await ShelfLibrary.load(shelf)
+        let fetched = try await ShelfLibrary.mine(shelf)
         ShelfCache.write(fetched, for: shelf)
         return (fetched, Date())
     }
@@ -452,14 +455,13 @@ enum MCPTools {
     /// real thing is there.
     static func bestMatch(_ books: [Book], title: String, author: String?) -> Book? {
         let wanted = fold(title)
-        let guide = ["sparknotes", "study guide", "cliffsnotes", "summary", "novel ideas", "analysis", "resumo"]
         func score(_ book: Book) -> Int {
             let name = fold(book.title)
             var points = 0
             if let author, authorMatches(book, author) { points += 100 }
             if name == wanted { points += 40 } else if name.hasPrefix(wanted) { points += 25 }
             else if name.contains(wanted) { points += 10 }
-            if guide.contains(where: name.contains) { points -= 80 }
+            if Recommender.studyGuides.contains(where: name.contains) { points -= 80 }
             return points
         }
         return books.enumerated().max { a, b in
@@ -492,7 +494,7 @@ enum MCPTools {
     private static func refresh(_ shelves: [Shelf]) async {
         var seen = Set<String>()
         for shelf in shelves where seen.insert(shelf.name).inserted {
-            if let fresh = try? await ShelfLibrary.load(shelf) { ShelfCache.write(fresh, for: shelf) }
+            if let fresh = try? await ShelfLibrary.mine(shelf) { ShelfCache.write(fresh, for: shelf) }
         }
     }
 

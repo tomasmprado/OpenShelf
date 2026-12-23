@@ -178,5 +178,37 @@
 			<string>%lld books</string>
 		</dict>
 	</dict>
+	<key>Sending %lld changes to Goodreads…</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Sending %lld change to Goodreads…</string>
+			<key>other</key>
+			<string>Sending %lld changes to Goodreads…</string>
+		</dict>
+	</dict>
+	<key>%lld changes still to go to Goodreads</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld change still to go to Goodreads</string>
+			<key>other</key>
+			<string>%lld changes still to go to Goodreads</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

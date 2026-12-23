@@ -171,6 +171,7 @@ final class ReadingAppsSync: ObservableObject {
                 await model.shelve(book, to: shelf)
             }
         }
+        await model.sendOutbox()
         if model.status?.isError != true {
             suggestions.removeAll { $0.id == suggestion.id }
             var done = applied
