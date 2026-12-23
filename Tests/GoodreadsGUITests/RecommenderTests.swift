@@ -104,6 +104,16 @@ final class KnownBooksTests: XCTestCase {
         XCTAssertEqual(ranked.count, 6, "five at most from one favourite, and the one you want")
     }
 
+    func testEditionsFromYourSideOfTheAtlanticComeFirst() {
+        func edition(_ id: String, _ isbn: String?) -> Editions.Found { .init(bookID: id, title: "O Grande Gatsby", coverURL: nil, isbn: isbn) }
+        let editions = [edition("br", "9788563560292"), edition("none", nil), edition("pt", "9789726115991")]
+        XCTAssertEqual(Editions.best(editions, region: "PT")?.bookID, "pt")
+        XCTAssertEqual(Editions.best(editions, region: "BR")?.bookID, "br")
+        XCTAssertEqual(Editions.best(editions, region: "FR")?.bookID, "br")
+        XCTAssertEqual(Editions.best([editions[1]], region: "PT")?.bookID, "none")
+        XCTAssertNil(Editions.best([], region: "PT"))
+    }
+
     func testReviewsInYourLanguageComeFirst() {
         func review(_ id: String, _ text: String) -> GoodreadsBookPage.Review {
             .init(id: id, reviewerName: "", reviewerAvatarURL: nil, rating: nil, text: text, likeCount: nil)

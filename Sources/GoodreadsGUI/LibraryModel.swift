@@ -276,6 +276,9 @@ final class LibraryModel: ObservableObject {
     private var searchCache: [String: (date: Date, books: [Book])] = [:]
     private var didWarmUp = false
     var isFillingQuietly = false
+    /// For `fillQuietly`: works to suggest once their edition in this language is known, the likeliest first.
+    var worksToFind: [String] = []
+    var languageToFind: String?
     private let debounce = Duration.milliseconds(250)
 
     var isHome: Bool { selection == .home }
@@ -519,7 +522,6 @@ final class LibraryModel: ObservableObject {
         await loadChallenge()
         friendsBooks = await FriendsBooks.index()
         if FriendsBooks.isStale(friendsBooks) { await syncFriendsBooks() }
-        await fillQuietly()
     }
 
     /// Reads every friend's Read and Currently Reading shelves.

@@ -297,7 +297,8 @@ struct AuthorsMapCard: View {
 private struct AuthorsMap: View {
     let tally: [AuthorCountries.Tally]
     @Environment(\.colorScheme) private var scheme
-    @State private var picture: MKMapSnapshotter.Snapshot?
+    /// The two halves of the world: MapKit won't put more than one in a picture.
+    @State private var halves: [MKMapSnapshotter.Snapshot] = []
     @State private var exploring = false
     @State private var region = Self.world
 
@@ -314,32 +315,47 @@ private struct AuthorsMap: View {
             } else {
                 ZStack(alignment: .topLeading) {
                     Color.primary.opacity(0.05)
-                    if let picture {
-                        Image(nsImage: picture.image)
-                        ForEach(tally) { dot($0).position(picture.point(for: $0.country.coordinate)) }
+                    HStack(spacing: 0) { ForEach(halves, id: \.self) { Image(nsImage: $0.image) } }
+                    if halves.count == 2 {
+                        ForEach(tally) { item in
+                            let east = item.country.longitude >= Self.seam
+                            let half = halves[east ? 1 : 0], point = half.point(for: item.country.coordinate)
+                            // Measured from the foot of the picture.
+                            dot(item).position(x: point.x + (east ? halves[0].image.size.width : 0), y: half.image.size.height - point.y)
+                        }
                     }
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { exploring = true }
                 .help("Click to move the map and zoom in")
                 .task(id: "\(geo.size) \(scheme)") {
-                    try? await Task.sleep(for: .milliseconds(picture == nil ? 0 : 200))     // still being resized
+                    try? await Task.sleep(for: .milliseconds(halves.isEmpty ? 0 : 200))     // still being resized
                     guard !Task.isCancelled, geo.size.width > 0 else { return }
-                    let options = MKMapSnapshotter.Options()
-                    options.region = Self.world
-                    options.size = geo.size
-                    options.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
-                    options.pointOfInterestFilter = .excludingAll
-                    if #available(macOS 14, *) {
-                        let muted = MKStandardMapConfiguration(emphasisStyle: .muted)
-                        muted.pointOfInterestFilter = .excludingAll
-                        options.preferredConfiguration = muted
-                    }
-                    if let taken = try? await MKMapSnapshotter(options: options).start() { picture = taken }
+                    let size = CGSize(width: (geo.size.width / 2).rounded(.up), height: geo.size.height)
+                    if let west = await Self.half(centre: Self.seam - 90, size, dark: scheme == .dark),
+                       let east = await Self.half(centre: Self.seam + 90, size, dark: scheme == .dark) { halves = [west, east] }
                 }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in exploring = false }
+    }
+
+    /// Where the halves meet: with the Pacific at both ends, and no cut through Portugal or Brazil.
+    private static let seam = 10.0
+
+    private static func half(centre: Double, _ size: CGSize, dark: Bool) async -> MKMapSnapshotter.Snapshot? {
+        let options = MKMapSnapshotter.Options()
+        options.region = MKCoordinateRegion(center: .init(latitude: 25, longitude: centre),
+                                            span: .init(latitudeDelta: 100, longitudeDelta: 180))
+        options.size = size
+        options.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        options.pointOfInterestFilter = .excludingAll
+        if #available(macOS 14, *) {
+            let muted = MKStandardMapConfiguration(emphasisStyle: .muted)
+            muted.pointOfInterestFilter = .excludingAll
+            options.preferredConfiguration = muted
+        }
+        return try? await MKMapSnapshotter(options: options).start()
     }
 
     private func dot(_ item: AuthorCountries.Tally) -> some View {

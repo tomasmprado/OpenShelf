@@ -21,6 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             await LibraryModel.shared.buildRecommendations()
             await LibraryModel.shared.loadAuthorCountries(lookUp: true)
             await InfluenceAtlas.shared.load()
+            while !Task.isCancelled {
+                await LibraryModel.shared.fillQuietly()
+                try? await Task.sleep(for: .seconds(12 * 3600))
+                await LibraryModel.shared.buildRecommendations(force: true)
+            }
         }
         LetterBox.shared.startDelivering()
         Task { await LibraryModel.shared.reloadLoans(); await LibraryModel.shared.reloadOwned() }

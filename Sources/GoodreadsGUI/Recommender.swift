@@ -330,7 +330,10 @@ enum Recommender {
                 score += (steady - 3.9) * 1.2
             }
             if let count = candidate.ratingsCount, count > 0 { score += min(0.3, log10(Double(count)) / 20) }
-            let item = Recommendation(book: candidate.book, score: score, reason: reason(for: candidate, seeds: seeds),
+            let onlyWanted = candidate.sources.allSatisfy { if case .wanted = $0 { true } else { false } }
+            let why = onlyWanted && profile.authorAffinity(candidate.book.author) > 0.4
+                ? String(localized: "More from \(candidate.book.author)") : reason(for: candidate, seeds: seeds)
+            let item = Recommendation(book: candidate.book, score: score, reason: why,
                                       genres: candidate.genres, communityRating: candidate.communityRating,
                                       ratingsCount: candidate.ratingsCount, workID: candidate.workID,
                                       sources: Array(Set(candidate.sources.map(\.kind))).sorted())
@@ -392,7 +395,7 @@ extension LibraryModel {
     /// against your taste.
     func buildRecommendations(force: Bool = false) async {
         if recommendations.isEmpty,
-           let saved = await DataCache.shared.read([Recommendation].self, "picks", "all", ttl: 12 * 3600) {
+           let saved = await DataCache.shared.read([Recommendation].self, "picks", "v2", ttl: 12 * 3600) {
             recommendations = saved.value
             if !saved.isStale && !force { return }
         } else if !force, !recommendations.isEmpty {
@@ -410,9 +413,12 @@ extension LibraryModel {
 
         // Anything on a shelf, by title, by its original title and by its work.
         var known = KnownBooks()
-        for swipe in swipes { known.insert(swipe.title, by: swipe.author) }
         for book in abandoned { known.insert(book.title, by: book.author) }
         var excludedWorks = Set<String>()
+        for swipe in swipes {
+            known.insert(swipe.title, by: swipe.author)
+            if let work = swipe.workID { excludedWorks.insert(work) }
+        }
         var languages: [String] = []
         for shelf in shelves {
             for entry in ShelfCache.read(shelf)?.entries ?? [] {
@@ -427,6 +433,10 @@ extension LibraryModel {
         let allowed: Set<String> = prefs.bookLanguage == .any
             ? ReadingLanguages.codes(of: languages)
             : Set(prefs.bookLanguage.codes.filter { $0.count == 2 })
+        let appLanguage = String(Bundle.main.preferredLocalizations.first?.prefix(2) ?? "en")
+        let ownLanguage = allowed.contains(appLanguage) ? appLanguage : allowed.sorted().first
+        /// Works like your favourites whose edition in your language isn't known yet, by how much points to them.
+        var lacking: [String: Double] = [:]
         /// A Google Books result in a language you read (its own field, else its title).
         func fitsLanguage(_ book: Book) -> Bool {
             if book.title.range(of: #"\((\w+ )?edition\)"#, options: [.regularExpression, .caseInsensitive]) != nil,
@@ -469,26 +479,41 @@ extension LibraryModel {
                 pagesLeft -= 1
                 try? await Task.sleep(for: .seconds(2))
             }
-            let similar = await GoodreadsSimilar.similar(to: seed.bookID, work: work)
+            let similar = await GoodreadsSimilar.similar(to: seed.bookID, work: work).filter {
+                // An edition hardly anyone has read, with no description, is usually a stray translation.
+                !(($0.blurb ?? "").isEmpty && ($0.ratingsCount ?? 0) < 100)
+            }
             // Telling languages apart is slow enough to be felt on the main thread.
             let fitting = await Task.detached {
-                similar.filter { item in
-                    // An edition hardly anyone has read, with no description, is usually a stray translation.
-                    !((item.blurb ?? "").isEmpty && (item.ratingsCount ?? 0) < 100)
-                        && ReadingLanguages.fits(title: item.title, author: item.author, blurb: item.blurb, allowed: allowed)
-                }
+                Set(similar.filter { ReadingLanguages.fits(title: $0.title, author: $0.author, blurb: $0.blurb, allowed: allowed) }.map(\.bookID))
             }.value
-            for item in fitting {
-                var candidate = Candidate(book: item.asBook, communityRating: item.rating, ratingsCount: item.ratingsCount)
+            for item in similar {
+                var book = item.asBook
+                if !fitting.contains(item.bookID) {
+                    // Only for books you've read: that's what says you'd like it.
+                    guard let weight = seed.weight, let work = item.workID, let ownLanguage, !excludedWorks.contains(work),
+                          !known.contains(item.title, by: item.author) else { continue }
+                    guard let answer = await Editions.saved(work: work, language: ownLanguage) else {
+                        lacking[work, default: 0] += min(2, max(0.2, weight))
+                        continue
+                    }
+                    guard let own = answer.value else { continue }
+                    book = Book(id: own.bookID, title: own.title, author: item.author, coverURL: own.coverURL ?? item.coverURL,
+                                rating: book.rating, isbn: own.isbn, goodreadsID: own.bookID)
+                }
+                var candidate = Candidate(book: book, communityRating: item.rating, ratingsCount: item.ratingsCount)
                 candidate.workID = item.workID
                 let title = SeriesTracker.bareTitle(seed.title)
                 candidate.sources = [seed.weight.map { .similar(seed: title, weight: $0) } ?? .wanted(seed: title)]
-                candidate.genres = extras[item.bookID]?.genres ?? []
+                candidate.genres = extras[book.goodreadsID ?? item.bookID]?.genres ?? []
                 candidates.append(candidate)
             }
             // Each publish redraws the window: only while there's nothing to show.
             if recommendations.count < 5 { publish() }
         }
+
+        worksToFind = lacking.sorted { $0.value > $1.value }.map(\.key)
+        languageToFind = ownLanguage
 
         // 2. Friends with your taste.
         await loadLovedSuggestions()
@@ -548,7 +573,7 @@ extension LibraryModel {
         Diagnostics.shared.log("suggestions", "\(candidates.count) candidates from \(seeds.count) favourites → \(recommendations.count) picks; top: \(recommendations.prefix(3).map(\.book.title).joined(separator: ", "))",
                                ok: !recommendations.isEmpty)
         recommendationNote = recommendations.isEmpty ? String(localized: "Rate a few books you’ve read, and suggestions show up here.") : nil
-        await DataCache.shared.write(recommendations, "picks", "all")
+        await DataCache.shared.write(recommendations, "picks", "v2")
         suggestions = recommendations.prefix(15).map { Suggestion(book: $0.book, reason: $0.reason) }
     }
 }
