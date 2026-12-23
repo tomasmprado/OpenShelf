@@ -72,7 +72,8 @@ struct BookDetailView: View {
                                                                           options: .regularExpression),
                                    author: authorName, isbn: about?.isbn13 ?? about?.isbn ?? book.isbn)
                     friendsSection
-                    if let noteKey { WhoIsWho(bookID: noteKey, goodreads: about?.characters ?? [], short: true) }
+                    // Not while the page loads: it would say there are no characters.
+                    if let noteKey, about != nil || !isLoadingReviews { WhoIsWho(bookID: noteKey, goodreads: about?.characters ?? [], short: true) }
                     if let id = goodreadsID ?? (resolveError != nil ? book.id : nil) {
                         BookFileSection(bookID: id, title: book.title, author: authorName)
                         HStack(spacing: 24) {
