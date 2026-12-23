@@ -132,10 +132,16 @@ struct LoanSection: View {
     let bookID: String
     @ObservedObject var model: LibraryModel
     @State private var lending = false
+    @State private var borrowing = false
 
     var body: some View {
         HStack(spacing: 8) {
-            if let loan = model.loans[bookID] {
+            if let loan = model.borrowed[bookID] {
+                Label(loan.borrowedText.prefix(1).uppercased() + loan.borrowedText.dropFirst(), systemImage: "arrow.uturn.left")
+                    .appFont(size: 12).foregroundStyle(loan.isLate ? Color.rubric : Color.primary)
+                Button("Given Back") { Task { await model.setBorrowed(nil, for: bookID) } }.controlSize(.small).glassButton()
+                Button("Change") { borrowing = true }.controlSize(.small).glassButton()
+            } else if let loan = model.loans[bookID] {
                 Label(String(localized: "Lent to \(loan.person) since \(loan.since.formatted(date: .abbreviated, time: .omitted))"),
                       systemImage: "person.crop.circle.badge.clock")
                     .appFont(size: 12)
@@ -147,9 +153,12 @@ struct LoanSection: View {
                     Label("Lend…", systemImage: "person.crop.circle.badge.plus").appFont(size: 11)
                 }
                 .controlSize(.small).glassButton()
+                Button { borrowing = true } label: { Label("Borrowed…", systemImage: "arrow.uturn.left").appFont(size: 11) }
+                    .controlSize(.small).glassButton()
             }
         }
         .sheet(isPresented: $lending) { LendSheet(book: book, bookID: bookID) }
+        .sheet(isPresented: $borrowing) { BorrowSheet(book: book, bookID: bookID) }
     }
 }
 

@@ -7,6 +7,28 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
+## [Unreleased]
+
+Photograph a shelf to add its books, spot the ones you have twice, and pick a
+book up where you left it.
+
+### Added
+
+- **Photograph a Shelf**, in At Home: take or drop a photo of a shelf and the
+  app reads the spines and finds the books. You check the list before they're
+  added. The photo stays on this Mac; only the titles are looked up.
+- **Repeated books**: the app asks before adding another edition of a book
+  you have on a shelf, and Want to Read's toolbar lists the ones that are there
+  twice.
+- **Still Want to Read?**: go through Want to Read one book at a time and say
+  whether it stays, comes next or goes.
+- **Where Was I?**: for a book you're reading, the page you stopped at, your
+  notes, your last quotes and who's who.
+- **Borrowed books**: whose they are and when they go back, with a reminder
+  the day before and on the day.
+- **Move to**, in At Home: put one or several books on a shelf at once, with
+  one Undo.
+
 ## [3.8.0] — 2026-12-23
 
 Tick several books at home at once, and Where? goes for all the ones you scan.

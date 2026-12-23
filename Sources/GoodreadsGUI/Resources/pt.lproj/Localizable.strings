@@ -438,7 +438,7 @@
 "When you’ve joined this year’s Reading Challenge on Goodreads, Stats uses its goal. Otherwise you set the goal in Stats." = "Se aderiste ao Reading Challenge deste ano no Goodreads, as Estatísticas usam essa meta. Caso contrário, defines a meta nas Estatísticas.";
 "Why? (optional)" = "Porquê? (opcional)";
 "Your goal comes from your Reading Challenge. Change it there." = "A meta vem do teu Reading Challenge. Muda-a lá.";
-"Your notes, quotes, words, characters and review drafts, your progress history and the books you stopped reading, lent or have at home exist only on this Mac. Save them, with a copy of your Goodreads reviews, to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight." = "As tuas notas, citações, palavras, personagens e rascunhos de críticas, o teu histórico de progresso e os livros que abandonaste, emprestaste ou tens em casa só existem neste Mac. Guarda-os, com uma cópia das tuas críticas do Goodreads, num ficheiro noutro sítio, como o iCloud Drive. As cópias automáticas guardam as últimas oito.";
+"Your notes, quotes, words, characters and review drafts, your progress history and the books you stopped reading, lent, borrowed or have at home exist only on this Mac. Save them, with a copy of your Goodreads reviews, to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight." = "As tuas notas, citações, palavras, personagens e rascunhos de críticas, o teu histórico de progresso e os livros que abandonaste, emprestaste, te emprestaram ou tens em casa só existem neste Mac. Guarda-os, com uma cópia das tuas críticas do Goodreads, num ficheiro noutro sítio, como o iCloud Drive. As cópias automáticas guardam as últimas oito.";
 "macOS didn’t let the app read Apple Books. Choose its folder to allow it once, or turn on Full Disk Access for OpenShelf in System Settings." = "O macOS não deixou a app ler o Apple Books. Escolhe a pasta para autorizar uma vez, ou ativa o Acesso total ao disco para a OpenShelf nas Definições do Sistema.";
 "stopped at %lld%%" = "parou nos %lld%%";
 "“%@” is back on Currently Reading." = "“%@” voltou para A Ler.";
@@ -906,7 +906,7 @@
 "Sync Now" = "Sincronizar agora";
 "With" = "Com";
 "iCloud" = "iCloud";
-"Your notes, quotes, words, characters, review drafts and letters, progress history, reading time, the books you stopped reading, lent or have at home, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads." = "As tuas notas, citações, palavras, personagens, rascunhos de críticas e cartas, histórico de progresso, tempo de leitura, livros que deixaste a meio, emprestaste ou tens em casa, os swipes do Descobrir e o que ele aprendeu, e o teu cartão de bingo passam para os teus outros Macs com o mesmo iCloud, através de uma pasta OpenShelf no iCloud Drive. Liga isto em cada Mac. As prateleiras e as classificações já vêm do Goodreads.";
+"Your notes, quotes, words, characters, review drafts and letters, progress history, reading time, the books you stopped reading, lent, borrowed or have at home, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads." = "As tuas notas, citações, palavras, personagens, rascunhos de críticas e cartas, histórico de progresso, tempo de leitura, livros que deixaste a meio, emprestaste, te emprestaram ou tens em casa, os swipes do Descobrir e o que ele aprendeu, e o teu cartão de bingo passam para os teus outros Macs com o mesmo iCloud, através de uma pasta OpenShelf no iCloud Drive. Liga isto em cada Mac. As prateleiras e as classificações já vêm do Goodreads.";
 "Turn on iCloud Drive in System Settings → Apple Account → iCloud to keep your notes, letters and progress in step with your other Macs." = "Liga o iCloud Drive em Definições do Sistema → Conta Apple → iCloud para manter as tuas notas, cartas e progresso iguais nos teus outros Macs.";
 
 /* Settings → Assistants */
@@ -1121,3 +1121,56 @@
 "From Kobo’s reading time, the days a book was open in Apple Books, your progress updates and the days you finished a book, which are ringed." = "A partir do tempo de leitura do Kobo, dos dias em que um livro esteve aberto no Apple Books, das tuas atualizações de progresso e dos dias em que acabaste um livro, que têm um contorno.";
 "You finished %@" = "Acabaste %@";
 "You’ve read it" = "Já leste";
+
+/* 3.9: repeated books, triage, where was I, borrowed books, photographing a shelf */
+"You already have another edition of this book" = "Já tens outra edição deste livro";
+"“%@”, by %@, is on %@." = "“%1$@”, de %2$@, está em %3$@.";
+"Don’t Add" = "Não juntar";
+"Add Anyway" = "Juntar na mesma";
+"Repeated Books" = "Livros repetidos";
+"The same book in different editions. Take off the ones you don’t need." = "O mesmo livro em edições diferentes. Tira as que não te fazem falta.";
+"The same book in different editions" = "O mesmo livro em edições diferentes";
+"No book is repeated." = "Não há livros repetidos.";
+"Take Off" = "Tirar";
+"Take “%@” off Want to Read" = "Tirar “%@” de Quero Ler";
+"Still Want to Read?" = "Ainda queres ler?";
+"Go through this shelf one book at a time: keep it, read it next or take it off" = "Percorre esta prateleira livro a livro: fica, é dos próximos ou sai";
+"You’ve been through every book on Want to Read in the last six months." = "Nos últimos seis meses já passaste por todos os livros de Quero Ler.";
+"Kept: %lld · Next: %lld · Taken off: %lld" = "Ficaram: %1$lld · A seguir: %2$lld · Saíram: %3$lld";
+"Keep" = "Fica";
+"Goes to the top of your own order, after the others you choose now" = "Vai para o topo da tua ordem, depois dos outros que escolheres agora";
+"“%@” is due back today" = "“%@” é para devolver hoje";
+"“%@” is due back tomorrow" = "“%@” é para devolver amanhã";
+"It’s from %@." = "Quem emprestou: %@.";
+"borrowed from %@" = "emprestado por %@";
+"borrowed from %@, due %@" = "emprestado por %1$@, para devolver até %2$@";
+"Borrowed Book" = "Livro emprestado";
+"Whose is it? A friend, or a library" = "De quem é? Um amigo ou uma biblioteca";
+"Borrowed on" = "Desde";
+"Give back by" = "Devolver até";
+"You’re reminded the day before and on the day." = "És avisado na véspera e no próprio dia.";
+"Given Back to %@" = "Devolvido a %@";
+"Given Back" = "Devolvido";
+"Change When It’s Due…" = "Mudar a data de entrega…";
+"Borrowed…" = "Emprestaram-me…";
+"To Give Back" = "Para devolver";
+"Where Was I?" = "Onde é que eu ia?";
+"last read %@" = "última leitura: %@";
+"Your Notes" = "As tuas notas";
+"What’s happening in the story? You’ll find it here next time." = "O que se está a passar na história? Da próxima vez encontras isto aqui.";
+"Your Last Quotes" = "As tuas últimas citações";
+"Photograph a Shelf" = "Fotografar uma prateleira";
+"Photograph a Shelf…" = "Fotografar uma prateleira…";
+"Take a photo of a whole shelf and add its books at once" = "Tira uma fotografia a uma prateleira inteira e junta os livros de uma vez";
+"Where? “Living room, top shelf”" = "Onde? “Sala, prateleira de cima”";
+"Add %lld to At Home" = "Juntar %lld a Em casa";
+"One shelf at a time, close enough to read the spines. A photo from your phone reads best: drop it here." = "Uma prateleira de cada vez, e perto o suficiente para se lerem as lombadas. As fotografias do telemóvel são as que se leem melhor: larga uma aqui.";
+"%lld added." = "Juntos: %lld.";
+"Reading the spines… The first time can take a minute." = "A ler as lombadas… Da primeira vez pode demorar um minuto.";
+"Reading the spines…" = "A ler as lombadas…";
+"No spines could be read. Try a closer, sharper photo, with the light from the side." = "Não consegui ler nenhuma lombada. Experimenta uma fotografia mais de perto e mais nítida, com luz de lado.";
+"Tick the ones that are right. For the others, put the title right and press Return." = "Marca os que estão certos. Nos outros, corrige o título e carrega em Return.";
+"· you have it at home" = "· tens em casa";
+"Title and author" = "Título e autor";
+"It’s Another Book" = "É outro livro";
+"Take Off the List" = "Tirar da lista";

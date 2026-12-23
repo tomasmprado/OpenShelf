@@ -24,6 +24,8 @@ final class LibraryModel: ObservableObject {
     @Published var isCheckingPrices = false
     /// Books you lent, by Goodreads id.
     @Published var loans: [String: Loan] = [:]
+    /// Books other people lent you, by book id.
+    @Published var borrowed: [String: Loan] = [:]
     /// Page counts and genres, for the genre filter.
     @Published var bookExtras: [String: BookExtras] = [:] {
         didSet {
@@ -90,12 +92,17 @@ final class LibraryModel: ObservableObject {
         case authorPage
         case scanBarcode
         case scanHome
+        case photoHome
         case place([Book])
         case lend(Book)
+        case borrow(Book)
         case captureQuote
         case tidy
+        case repeats
+        case triage
         case goal(Int)
         case whoIsWho(ShelfEntry)
+        case whereWasI(ShelfEntry)
         case shelfName(Shelf?)
 
         var id: String {
@@ -115,12 +122,17 @@ final class LibraryModel: ObservableObject {
             case .authorPage:           return "authorPage"
             case .scanBarcode:          return "scanBarcode"
             case .scanHome:             return "scanHome"
+            case .photoHome:            return "photoHome"
             case .place(let books):     return "place-\(books.map(\.id).joined(separator: ","))"
             case .lend(let book):       return "lend-\(book.id)"
+            case .borrow(let book):     return "borrow-\(book.id)"
             case .captureQuote:         return "captureQuote"
             case .tidy:                 return "tidy"
+            case .repeats:              return "repeats"
+            case .triage:               return "triage"
             case .goal(let year):       return "goal-\(year)"
             case .whoIsWho(let entry):  return "whoIsWho-\(entry.id)"
+            case .whereWasI(let entry): return "whereWasI-\(entry.id)"
             case .shelfName(let shelf): return "shelfName-\(shelf?.name ?? "")"
             }
         }
@@ -166,6 +178,8 @@ final class LibraryModel: ObservableObject {
     @Published var friendRace: [RaceEntry] = [] {
         didSet { WidgetBridge.scheduleUpdate() }
     }
+    /// Works with more than one edition on your shelves.
+    @Published var repeats: [[Repeats.Copy]] = []
     /// Books you stopped reading, by book id — kept on this Mac.
     @Published var abandoned: [String: AbandonedBook] = [:]
 
@@ -1415,6 +1429,7 @@ final class LibraryModel: ObservableObject {
         abandoned = await AbandonedBooks.all()
         readingLog = await ReadingLog.all()
         await reloadLoans()
+        await reloadBorrowed()
         await reloadOwned()
         words = await SavedWord.store.all()
     }
@@ -1429,10 +1444,13 @@ final class LibraryModel: ObservableObject {
 
     /// Search results are identified by ISBN (Google Books has no concept of
     /// a Goodreads id), so every action against Goodreads resolves one first.
-    func shelve(_ book: Book, to shelf: Shelf) async {
-        guard let entry = await entry(for: book) else { return }
+    /// False when it wasn't found, or you already had another edition and left it at that.
+    @discardableResult
+    func shelve(_ book: Book, to shelf: Shelf) async -> Bool {
+        guard let entry = await entry(for: book), await confirmsAnotherEdition(entry) else { return false }
         make(.add(bookID: entry.bookID, title: book.title, shelf: shelf.name), book: entry)
         status = Status(text: "“\(book.title)” → \(shelf.title)", isError: false)
+        return true
     }
 
     /// The "Mark Read & Rate…" sheet for a search result.

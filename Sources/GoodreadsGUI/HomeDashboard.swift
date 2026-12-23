@@ -203,11 +203,14 @@ private struct ReadingNow: View {
                 ProgressLine(percent: entry.progress ?? 0).frame(maxWidth: 380)
                 Text(position(entry, pages))
                     .appFont(size: 12).monospacedDigit().padding(.top, 8)
-                if let note = ahead(entry, pages) {
+                let away = model.daysAway(from: entry).flatMap { $0 >= 3 ? LibraryModel.lastRead(daysAgo: $0) : nil }
+                let note = [ahead(entry, pages), away, model.borrowed[entry.bookID]?.borrowedText].compactMap { $0 }.joined(separator: " · ")
+                if !note.isEmpty {
                     Text(note).appFont(size: 12).foregroundStyle(.secondary).padding(.top, 2)
                 }
                 HStack(spacing: 12) {
                     Button("Update Progress…") { model.activeSheet = .progress(entry) }.glassButton()
+                    Button("Where Was I?") { model.activeSheet = .whereWasI(entry) }.textLink().appFont(size: 12)
                     Button("Who’s Who") { model.activeSheet = .whoIsWho(entry) }.textLink().appFont(size: 12)
                     if let friends = friendsText(model.friendsReading(entry.bookID)) {
                         Text(friends).appFont(size: 11).foregroundStyle(.secondary).lineLimit(1)
@@ -255,6 +258,7 @@ private struct ReadingNow: View {
     @ViewBuilder
     private func actions(_ entry: ShelfEntry) -> some View {
         Button("Update Progress…") { model.activeSheet = .progress(entry) }
+        Button("Where Was I?") { model.activeSheet = .whereWasI(entry) }
         Button("Mark Read & Rate…") { model.activeSheet = .finish(entry) }
         Button("Stop Reading…") { model.activeSheet = .abandon(entry) }
         Divider()

@@ -194,6 +194,7 @@ extension SyncDataset {
         .cached("progress", [ProgressPoint].self, namespace: "progress-history", merge: SyncMerge.progressPoints),
         .cached("abandoned", AbandonedBook.self, namespace: "abandoned"),
         .cached("loans", Loan.self, namespace: "loans"),
+        .cached("borrowed", Loan.self, namespace: "borrowed"),
         .cached("earlier-reads", [String].self, namespace: "earlier-reads"),
         .cached("quote-details", QuoteDetail.self, namespace: "quote-details"),
         .cached("review-drafts", String.self, namespace: "review-drafts"),
@@ -254,7 +255,7 @@ extension SyncDataset {
 
     /// The data-cache namespaces above: a change in one starts a sync.
     static let cacheNamespaces: Set<String> = ["notes", "progress-history", "abandoned", "reading-log",
-                                               "loans", "earlier-reads", "swipes", "discover-model",
+                                               "loans", "borrowed", "earlier-reads", "swipes", "discover-model",
                                                "quote-details", "review-drafts", "owned", "not-to-read", "characters", "words"]
 }
 
@@ -418,6 +419,7 @@ final class CloudSync: ObservableObject {
             await model.reloadLocalData()
         }
         if changed.contains("loans") { await model.reloadLoans() }
+        if changed.contains("borrowed") { await model.reloadBorrowed() }
         if changed.contains("owned") || changed.contains("not-to-read") { await model.reloadOwned() }
         if changed.contains("words") { model.words = await SavedWord.store.all() }
         if changed.contains("letters") { LetterBox.shared.reload() }

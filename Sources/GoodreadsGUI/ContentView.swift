@@ -112,18 +112,28 @@ struct ContentView: View {
                 AuthorPageSheet(model: model)
             case .scanBarcode:
                 BarcodeScanSheet(model: model)
+            case .photoHome:
+                ShelfPhotoSheet(model: model)
             case .scanHome:
                 BarcodeScanSheet(model: model, atHome: true)
             case .place(let books):
                 PlaceSheet(model: model, books: books)
             case .lend(let book):
                 LendSheet(book: book, bookID: book.goodreadsID ?? book.id)
+            case .borrow(let book):
+                BorrowSheet(book: book, bookID: book.goodreadsID ?? book.id)
             case .captureQuote:
                 QuoteCaptureSheet(model: model)
             case .tidy:
                 TidySheet(model: model)
+            case .repeats:
+                RepeatsSheet(model: model)
+            case .triage:
+                TriageSheet(model: model)
             case .goal(let year):
                 GoalPlanSheet(model: model, year: year)
+            case .whereWasI(let entry):
+                WhereWasISheet(model: model, entry: entry)
             case .whoIsWho(let entry):
                 WhoIsWhoSheet(entry: entry)
             case .shelfName(let shelf):
@@ -1247,7 +1257,10 @@ private struct ShelfPane: View {
         .task(id: model.shelfEntries.count) {
             ImageMemoryCache.shared.prefetch(model.visibleEntries.prefix(40).compactMap(\.coverURL))
         }
-        .task(id: model.shelfEntries) { countVolumes() }
+        .task(id: model.shelfEntries) {
+            countVolumes()
+            if isWantToRead { await model.findRepeats() }
+        }
         .onChange(of: selecting) { if !$0 { picked = [] } }
         .onChange(of: model.selection) { _ in selecting = false }
         .toolbar { toolbarContent }
@@ -1302,6 +1315,13 @@ private struct ShelfPane: View {
                 }
                 .help("Suggest a book from this shelf (filters and smart lists narrow it)")
                 .disabled(model.visibleEntries.isEmpty)
+                Button { model.activeSheet = .triage } label: { Label("Still Want to Read?", systemImage: "rectangle.stack") }
+                    .help("Go through this shelf one book at a time: keep it, read it next or take it off")
+                    .disabled(model.shelfEntries.isEmpty)
+                if !model.repeats.isEmpty {
+                    Button { model.activeSheet = .repeats } label: { Label("Repeated Books", systemImage: "square.on.square") }
+                        .help("The same book in different editions")
+                }
             }
             if model.currentShelf?.name == Shelf.read.name {
                 Button { model.activeSheet = .tidy } label: {
@@ -1406,6 +1426,7 @@ private struct ShelfPane: View {
             bits.append(String(localized: "\(offer.price.formatted) at \(offer.store)"))
         }
         if let loan = model.loans[entry.bookID] { bits.append(String(localized: "lent to \(loan.person)")) }
+        if let loan = model.borrowed[entry.bookID] { bits.append(loan.borrowedText) }
         if isWantToRead, let copy = model.ownedCopy(of: entry) {
             bits.append(copy.place.isEmpty ? String(localized: "you have it at home") : String(localized: "you have it at home (\(copy.place))"))
         }
@@ -1423,6 +1444,7 @@ private struct ShelfPane: View {
             } label: {
                 Label("Update Progress…", systemImage: "chart.bar")
             }
+            Button { model.activeSheet = .whereWasI(entry) } label: { Label("Where Was I?", systemImage: "bookmark") }
             Button {
                 model.activeSheet = .abandon(entry)
             } label: {
@@ -1469,6 +1491,7 @@ private struct ShelfPane: View {
         } else {
             Button("Lend…") { model.activeSheet = .lend(entry.asBook) }
         }
+        BorrowedMenu(model: model, book: entry.asBook, bookID: entry.bookID)
         AtHomeMenu(model: model, books: [entry.asBook]) { model.activeSheet = .place([entry.asBook]) }
         if isWantToRead, let offer = model.offers[entry.bookID] {
             Button("Open at \(offer.store)") { NSWorkspace.shared.open(offer.price.url) }

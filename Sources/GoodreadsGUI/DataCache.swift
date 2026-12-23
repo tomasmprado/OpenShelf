@@ -86,7 +86,7 @@ actor DataCache {
     /// your reading progress over time. Clearing the cache keeps them.
     static let keptNamespaces = keptSince36.union(["notes", "progress-history", "abandoned"])
     /// Not in backups from before 3.6 (or 3.7), so restoring one mustn't empty them.
-    static let keptSince36: Set<String> = ["reviews", "loans", "earlier-reads", "quote-details", "review-drafts", "owned", "words", "not-to-read", "characters"]
+    static let keptSince36: Set<String> = ["reviews", "loans", "borrowed", "earlier-reads", "quote-details", "review-drafts", "owned", "words", "not-to-read", "characters"]
 
     /// The kept namespaces' files as they are on disk, for a backup.
     func keptFiles() -> [String: [String: Data]] {
