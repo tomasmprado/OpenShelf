@@ -482,8 +482,8 @@ struct BarcodeScanSheet: View {
 
     private func shelve(_ item: Scanned, to shelf: Shelf) async {
         guard let book = item.book else { return }
-        await model.shelve(book, to: shelf)
-        if let index = scanned.firstIndex(where: { $0.isbn == item.isbn }), model.status?.isError != true {
+        guard await model.shelve(book, to: shelf) else { return }
+        if let index = scanned.firstIndex(where: { $0.isbn == item.isbn }) {
             scanned[index].shelf = shelf.title
         }
     }

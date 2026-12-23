@@ -29,8 +29,9 @@ Goodreads / Native GoodReads.)
   from a photo of the page; export them to Markdown (Obsidian)
 - **Quotes with page and theme**, and as a small PDF book to print; **words**
   you meet, with their meaning from your Mac's dictionary
-- **Prices** on Want to Read, the **books you have at home** and on which shelf,
-  and **lent books** with a reminder
+- **Prices** on Want to Read, the **books you have at home** and on which shelf
+  (photograph it and they're added), and **lent and borrowed books** with a
+  reminder
 - **iCloud sync between your Macs**: notes, quotes, letters, progress,
   reading time, Discover and your bingo card
 - **Works offline**: changes wait and go to Goodreads when you're back online

@@ -28,7 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             }
         }
         LetterBox.shared.startDelivering()
-        Task { await LibraryModel.shared.reloadLoans(); await LibraryModel.shared.reloadOwned() }
+        Task { await LibraryModel.shared.reloadLoans(); await LibraryModel.shared.reloadBorrowed(); await LibraryModel.shared.reloadOwned() }
         // The Soundtrack is gone: forget its Spotify sign-in and settings.
         Keychain.write("", for: "spotify-refresh-token")
         for key in ["spotifyClientID", "soundtrackEnergy"] { UserDefaults.standard.removeObject(forKey: key) }
@@ -80,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             let bookID = content.userInfo["bookID"] as? String
             await MainActor.run {
                 self.showLibrary()
-                if let loan = bookID.flatMap({ LibraryModel.shared.loans[$0] }) { LibraryModel.shared.showBookDetail(loan.asBook) }
+                if let loan = bookID.flatMap({ LibraryModel.shared.borrowed[$0] ?? LibraryModel.shared.loans[$0] }) { LibraryModel.shared.showBookDetail(loan.asBook) }
             }
             return
         }

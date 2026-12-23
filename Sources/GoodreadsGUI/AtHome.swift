@@ -38,7 +38,7 @@ struct OwnedBook: Codable, Sendable, Equatable, Identifiable {
 extension LibraryModel {
     func reloadOwned() async {
         owned = await OwnedBook.store.all()
-        ownedIndex = OwnedBook.index(owned)
+        ownedIndex = OwnedBook.index(owned).merging(await shelvedEditions(of: Array(owned.values))) { own, _ in own }
         unwanted = Set(await OwnedBook.unwanted.all().keys)
     }
 
@@ -74,6 +74,21 @@ extension LibraryModel {
             }
             await self?.reloadOwned()
         }
+    }
+
+    /// Puts books from At Home on a shelf, with one Undo for them all.
+    func shelve(_ books: [Book], to shelf: Shelf) async {
+        var undos: [PendingChange] = []
+        for book in books {
+            guard let id = try? await GoodreadsLookup.bookID(for: book) else { await shelve(book, to: shelf); continue }
+            let on = shelves.filter { ShelfCache.read($0)?.entries.contains { $0.bookID == id } == true }
+            guard !on.contains(where: { $0.name == shelf.name }), await shelve(book, to: shelf) else { continue }
+            // Back to the one of the three it was on, or off this one.
+            let previous = shelf.isExclusive ? on.first(where: \.isExclusive) : nil
+            undos.append(previous.map { .add(bookID: id, title: book.title, shelf: $0.name) } ?? .remove(bookID: id, title: book.title, shelf: shelf.name))
+        }
+        guard !undos.isEmpty else { return }
+        offerUndo(String(localized: "Undo")) { [weak self, undos] in for change in undos.reversed() { self?.make(change) } }
     }
 
     func isUnwanted(_ book: Book) -> Bool {
@@ -212,13 +227,17 @@ struct AtHomePane: View {
     var body: some View {
         let shown = shown
         let unwanted = shown.filter { model.unwanted.contains($0.bookID) }
+        let borrowed = Borrowed.sorted(model.borrowed).filter { loan in
+            search.isEmpty || [loan.title, loan.author, loan.person].contains { $0.localizedStandardContains(search) }
+        }
         VStack(spacing: 0) {
-            if model.owned.isEmpty {
+            if model.owned.isEmpty, model.borrowed.isEmpty {
                 EmptyPane(text: String(localized: "The paper books you have, and which shelf they’re on. Scan their barcodes one after another, or choose At Home in a book’s menu. The ones you don’t want to read get a part of their own. None of this goes to Goodreads."))
-            } else if shown.isEmpty {
+            } else if shown.isEmpty, borrowed.isEmpty {
                 EmptyPane(text: String(localized: "Nothing matches “\(search)”."))
             } else {
                 List {
+                    if !borrowed.isEmpty { BorrowedPart(model: model, books: borrowed) }
                     ForEach(places(shown.filter { !model.unwanted.contains($0.bookID) }), id: \.place) { group in
                         part(group.place.isEmpty ? String(localized: "Without a Place") : group.place, group.books)
                     }
@@ -240,6 +259,8 @@ struct AtHomePane: View {
                 Toggle(isOn: $selecting) { Label("Select", systemImage: "checkmark.circle") }
                     .help("Select several books to change their place or take them off the list (or ⌘-click one)")
                     .disabled(model.owned.isEmpty)
+                Button { model.activeSheet = .photoHome } label: { Label("Photograph a Shelf…", systemImage: "camera") }
+                    .help("Take a photo of a whole shelf and add its books at once")
                 Button { model.activeSheet = .scanHome } label: { Label("Scan Books at Home…", systemImage: "barcode.viewfinder") }
                     .help("Hold up one book after another; each goes straight on this list")
             }
@@ -263,9 +284,14 @@ struct AtHomePane: View {
             }
             .textLink()
             Spacer()
-            AtHomeMenu(model: model, books: books, label: "Change") { model.activeSheet = .place(books) }
-                .fixedSize()
-                .disabled(books.isEmpty)
+            Group {
+                Menu("Move to") {
+                    ForEach(model.shelves) { shelf in Button(shelf.title) { Task { await model.shelve(books, to: shelf) } } }
+                }
+                AtHomeMenu(model: model, books: books, label: "Change") { model.activeSheet = .place(books) }
+            }
+            .fixedSize()
+            .disabled(books.isEmpty)
             Button("Done") { selecting = false }.keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, 20).padding(.vertical, 10)
@@ -308,6 +334,9 @@ struct AtHomePane: View {
 
     @ViewBuilder
     private func actions(_ copy: OwnedBook) -> some View {
+        Menu("Move to") {
+            ForEach(model.shelves) { shelf in Button(shelf.title) { Task { await model.shelve([copy.asBook], to: shelf) } } }
+        }
         AtHomeMenu(model: model, books: [copy.asBook]) { model.activeSheet = .place([copy.asBook]) }
         if let loan = model.loans[copy.bookID] {
             Button("Back from \(loan.person)") { Task { await model.setLoan(nil, for: copy.bookID) } }

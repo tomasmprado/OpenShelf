@@ -478,9 +478,12 @@ Sources/GoodreadsGUI/
   ShelfFilters.swift      shelf filters, your Want to Read order, search across shelves
   BookNotes.swift         your notes and quotes per book
   WhoIsWho.swift          a book's characters, with your notes on them
+  WhereWasI.swift         the page, notes and quotes to pick a book up again
   AuthorPath.swift        an author's books in order, and which to go on with
   GoalPlan.swift          the suggested goal for the year to come
   TidyLibrary.swift       read books without a date or stars, one at a time
+  Triage.swift            Still Want to Read?: Want to Read, one book at a time
+  Repeats.swift           the same work in two editions: asks first, and lists them
   ShelfNameSheet.swift    making and renaming shelves
   TasteComparison.swift   comparing your Read shelf with a friend's
   NewReleases.swift       new books by authors you read
@@ -497,6 +500,8 @@ Sources/GoodreadsGUI/
   MyReviews.swift         the copy of your Goodreads reviews
   Rereads.swift           every date a book was read, and earlier ones kept here
   Loans.swift             books you lent, with reminders
+  Borrowed.swift          books lent to you, with the day they go back
+  ShelfPhoto.swift        reads the spines in a photo of a shelf and finds the books
   AtHome.swift            the paper books you have, by place
   Words.swift             words you met, looked up with Dictionary Services
   Centuries.swift         the Read shelf by the century books were written in
