@@ -26,6 +26,7 @@ Tick several books at home at once, and Where? goes for all the ones you scan.
 - With two or more books scanned, the top and bottom of the scanner were cut
   off.
 - A scanned book without an ISBN could be shown as on a shelf it wasn't on.
+- The + beside Shelves sat too far right, out of line with the counts.
 
 ## [3.7.0] — 2026-12-23
 

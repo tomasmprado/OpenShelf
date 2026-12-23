@@ -170,6 +170,7 @@ struct ContentView: View {
                         .help("New Shelf…")
                         .accessibilityLabel(Text("New Shelf…"))
                         .disabled(!model.loggedIn)
+                        .padding(.trailing, 16)     // in line with the counts: a header goes further right than its rows
                 }
             }
         }
