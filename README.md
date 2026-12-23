@@ -7,7 +7,7 @@ Goodreads / Native GoodReads.)
 [Guide](https://tomasmprado.github.io/OpenShelf/docs.html) ·
 [What's new](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
-**Latest:** 3.7 — Changes show at once, books say who's who, and your authors' work comes in order. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
+**Latest:** 3.8 — Tick several books at home at once, and Where? goes for all the ones you scan. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
 ## Features
 
