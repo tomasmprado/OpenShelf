@@ -299,6 +299,8 @@ final class LibraryModel: ObservableObject {
     /// The paper books at home, by book id, and `ownedCopy`'s way of finding one.
     @Published var owned: [String: OwnedBook] = [:]
     var ownedIndex: [String: OwnedBook] = [:]
+    /// Those of them you don't want to read, by book id.
+    @Published var unwanted: Set<String> = []
     @Published var words: [String: SavedWord] = [:]
     /// The Read shelf by the century each book was written in.
     @Published var centuries: [Century] = []
@@ -1250,6 +1252,15 @@ final class LibraryModel: ObservableObject {
         }
         libraryCache = nil
         refreshUpNext()
+        // Put on one of the three shelves: so you do want to read it, or have.
+        let reads: Bool = switch change {
+        case .add(_, _, let shelf): Shelf.fromSlug(shelf).isExclusive
+        case .finish: true
+        default: false
+        }
+        if reads, let entry = after.values.lazy.joined().first(where: { $0.bookID == change.bookID }) ?? book, isUnwanted(entry.asBook) {
+            Task { await setUnwanted([entry.asBook], false) }
+        }
 
         Outbox.shared.add(change)
         if !loggedIn { activeSheet = .signIn }

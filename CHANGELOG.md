@@ -9,6 +9,12 @@ added in that diff, meaning `v1.0.0` predates all of it.
 
 ## [Unreleased]
 
+### Added
+
+- **Don't Want to Read**, in At Home: the books you have but won't read, in a
+  part of their own. Tick it when scanning, or choose it in a book's At Home
+  menu. They're never suggested, and nothing about them goes to Goodreads.
+
 ### Changed
 
 - **Changes show at once.** Moving, rating, finishing and updating progress no
@@ -34,6 +40,7 @@ added in that diff, meaning `v1.0.0` predates all of it.
 - The authors' map kept using the processor for as long as Stats was open.
 - The window was redrawn some thirty times while suggestions were prepared.
 - The same shelf was asked for several times in a row.
+- A book at home that Goodreads doesn't have opened another book's page.
 - Another edition of a book you've read, or passed on, was suggested again.
 - Undo in Discover didn't take the book off Want to Read.
 - A failed read of the home page cleared the progress of what you're reading.

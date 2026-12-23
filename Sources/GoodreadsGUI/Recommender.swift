@@ -414,6 +414,7 @@ extension LibraryModel {
         // Anything on a shelf, by title, by its original title and by its work.
         var known = KnownBooks()
         for book in abandoned { known.insert(book.title, by: book.author) }
+        for book in owned.values where unwanted.contains(book.bookID) { known.insert(book.title, by: book.author) }
         var excludedWorks = Set<String>()
         for swipe in swipes {
             known.insert(swipe.title, by: swipe.author)

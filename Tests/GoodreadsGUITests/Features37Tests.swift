@@ -97,6 +97,28 @@ final class AtHomeTests: XCTestCase {
         XCTAssertTrue(filters.matches(makeEntry(), extras: [:], isAtHome: true))
         XCTAssertFalse(filters.matches(makeEntry(), extras: [:]))
     }
+
+    func testABookGoodreadsDoesntHaveIsntTakenForOne() {
+        func book(_ id: String) -> Book { OwnedBook(bookID: id, title: "T", author: "A", coverURLString: nil, place: "").asBook }
+        XCTAssertEqual(book("58656585").goodreadsID, "58656585")
+        XCTAssertNil(book("9789722000314").goodreadsID)
+        XCTAssertEqual(book("9789722000314").isbn, "9789722000314")
+        XCTAssertNil(book("gb:abc").goodreadsID)
+        XCTAssertEqual(book("gb:abc").id, "gb:abc")
+    }
+
+    func testTheMarkIsKeptAndSyncedApartFromTheBook() async {
+        XCTAssertTrue(DataCache.keptNamespaces.contains("not-to-read"))
+        XCTAssertTrue(DataCache.keptSince36.contains("not-to-read"), "an older backup mustn't empty it")
+        XCTAssertTrue(SyncDataset.cacheNamespaces.contains("not-to-read"))
+        await OwnedBook.unwanted.set(Date(), for: "10")
+        let synced = await SyncDataset.all.first { $0.name == "not-to-read" }?.read()
+        XCTAssertEqual(synced?.keys.sorted(), ["10"])
+        await OwnedBook.unwanted.set(nil, for: "10")
+        let left = await OwnedBook.unwanted.all()
+        XCTAssertTrue(left.isEmpty)
+        await DataCache.shared.restoreKept(["not-to-read": [:]])       // nothing left for the other tests
+    }
 }
 
 final class CenturyTests: XCTestCase {

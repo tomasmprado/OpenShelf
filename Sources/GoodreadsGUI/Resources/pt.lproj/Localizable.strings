@@ -1029,7 +1029,10 @@
 "Not at Home" = "Não está em casa";
 "Without a Place" = "Sem lugar";
 "Where is it? “Living room, top shelf”" = "Onde está? “Sala, prateleira de cima”";
-"The paper books you have, and which shelf they’re on. Scan their barcodes one after another, or choose At Home in a book’s menu." = "Os livros em papel que tens e em que estante estão. Lê os códigos de barras uns a seguir aos outros, ou escolhe Em casa no menu de um livro.";
+"The paper books you have, and which shelf they’re on. Scan their barcodes one after another, or choose At Home in a book’s menu. The ones you don’t want to read get a part of their own. None of this goes to Goodreads." = "Os livros em papel que tens e em que estante estão. Lê os códigos de barras uns a seguir aos outros, ou escolhe Em casa no menu de um livro. Os que não queres ler ficam numa parte só deles. Nada disto vai para o Goodreads.";
+"Don’t Want to Read" = "Não quero ler";
+"I don’t want to read them" = "Não os quero ler";
+"you don’t want to read it" = "não o queres ler";
 "Scan Books at Home…" = "Ler os livros de casa…";
 "Hold up one book after another; each goes straight on this list" = "Mostra um livro a seguir ao outro; cada um entra logo nesta lista";
 "I have these at home" = "Tenho estes em casa";
