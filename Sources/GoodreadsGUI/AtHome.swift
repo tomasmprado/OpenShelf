@@ -50,9 +50,12 @@ extension LibraryModel {
 
     /// Puts books at `place`, or takes them off the list with nil.
     func setAtHome(_ books: [Book], place: String?) async {
+        let marks = place == nil ? await OwnedBook.unwanted.all() : [:]
+        var removed: [OwnedBook] = []
         for book in books {
             let id = ownedCopy(book.goodreadsID ?? book.id, book.title, book.author)?.bookID ?? book.goodreadsID ?? book.id
             guard let place else {
+                if let copy = owned[id] { removed.append(copy) }
                 await OwnedBook.store.set(nil, for: id)
                 await OwnedBook.unwanted.set(nil, for: id)
                 continue
@@ -63,6 +66,14 @@ extension LibraryModel {
             await OwnedBook.store.set(copy, for: id)
         }
         await reloadOwned()
+        guard !removed.isEmpty else { return }
+        offerUndo(String(localized: "Undo")) { [weak self, removed] in
+            for copy in removed {
+                await OwnedBook.store.set(copy, for: copy.bookID)
+                await OwnedBook.unwanted.set(marks[copy.bookID], for: copy.bookID)
+            }
+            await self?.reloadOwned()
+        }
     }
 
     func isUnwanted(_ book: Book) -> Bool {
@@ -181,7 +192,9 @@ struct AtHomeSection: View {
 struct AtHomePane: View {
     @ObservedObject var model: LibraryModel
     @State private var search = ""
-    @State private var placing: OwnedBook?
+    @State private var selecting = false
+    /// The books ticked, by id.
+    @State private var picked: Set<String> = []
 
     private var shown: [OwnedBook] {
         let needle = search.trimmingCharacters(in: .whitespaces)
@@ -199,7 +212,7 @@ struct AtHomePane: View {
     var body: some View {
         let shown = shown
         let unwanted = shown.filter { model.unwanted.contains($0.bookID) }
-        Group {
+        VStack(spacing: 0) {
             if model.owned.isEmpty {
                 EmptyPane(text: String(localized: "The paper books you have, and which shelf they’re on. Scan their barcodes one after another, or choose At Home in a book’s menu. The ones you don’t want to read get a part of their own. None of this goes to Goodreads."))
             } else if shown.isEmpty {
@@ -213,17 +226,49 @@ struct AtHomePane: View {
                 }
                 .listStyle(.inset)
             }
+            if selecting {
+                Divider()
+                selectionBar(shown)
+            }
         }
+        .onChange(of: selecting) { if !$0 { picked = [] } }
         .navigationTitle("At Home")
         .navigationSubtitle(model.owned.isEmpty ? "" : String(localized: "\(model.owned.count) books"))
         .searchable(text: $search, placement: .toolbar, prompt: "Filter")
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Toggle(isOn: $selecting) { Label("Select", systemImage: "checkmark.circle") }
+                    .help("Select several books to change their place or take them off the list (or ⌘-click one)")
+                    .disabled(model.owned.isEmpty)
                 Button { model.activeSheet = .scanHome } label: { Label("Scan Books at Home…", systemImage: "barcode.viewfinder") }
                     .help("Hold up one book after another; each goes straight on this list")
             }
         }
-        .sheet(item: $placing) { PlaceSheet(model: model, books: [$0.asBook]) }
+    }
+
+    /// A click opens the book, or ticks it while selecting; ⌘-click starts selecting.
+    private func click(_ copy: OwnedBook) {
+        guard selecting || NSEvent.modifierFlags.contains(.command) else { return model.showBookDetail(copy.asBook) }
+        selecting = true
+        picked.formSymmetricDifference([copy.bookID])
+    }
+
+    /// What to do with the books ticked, of those shown.
+    private func selectionBar(_ shown: [OwnedBook]) -> some View {
+        let books = shown.filter { picked.contains($0.bookID) }.map(\.asBook)
+        return HStack(spacing: 12) {
+            Text("Selected: \(books.count)").appFont(size: 13, design: .serif)
+            Button(books.count < shown.count ? String(localized: "Select All") : String(localized: "Select None")) {
+                picked = books.count < shown.count ? Set(shown.map(\.bookID)) : []
+            }
+            .textLink()
+            Spacer()
+            AtHomeMenu(model: model, books: books, label: "Change") { model.activeSheet = .place(books) }
+                .fixedSize()
+                .disabled(books.isEmpty)
+            Button("Done") { selecting = false }.keyboardShortcut(.cancelAction)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
     }
 
     private func part(_ title: String, _ books: [OwnedBook], showsPlace: Bool = false) -> some View {
@@ -239,6 +284,7 @@ struct AtHomePane: View {
 
     private func row(_ copy: OwnedBook, showsPlace: Bool) -> some View {
         HStack(spacing: 14) {
+            if selecting { PickMark(picked: picked.contains(copy.bookID)) }
             BookCover(url: copy.asBook.coverURL, title: copy.title, author: copy.author, width: 30)
             VStack(alignment: .leading, spacing: 2) {
                 Text(copy.title).appFont(size: 14, weight: .medium, design: .serif).lineLimit(1)
@@ -255,14 +301,14 @@ struct AtHomePane: View {
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .onTapGesture { model.showBookDetail(copy.asBook) }
+        .onTapGesture { click(copy) }
         .contextMenu { actions(copy) }
-        .accessibilityAction(named: Text("View Details")) { model.showBookDetail(copy.asBook) }
+        .accessibilityAction(named: Text("View Details")) { click(copy) }
     }
 
     @ViewBuilder
     private func actions(_ copy: OwnedBook) -> some View {
-        AtHomeMenu(model: model, books: [copy.asBook]) { placing = copy }
+        AtHomeMenu(model: model, books: [copy.asBook]) { model.activeSheet = .place([copy.asBook]) }
         if let loan = model.loans[copy.bookID] {
             Button("Back from \(loan.person)") { Task { await model.setLoan(nil, for: copy.bookID) } }
         } else {

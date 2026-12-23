@@ -1566,7 +1566,7 @@ struct EmptyPane: View {
 }
 
 /// The tick on a book while selecting several.
-private struct PickMark: View {
+struct PickMark: View {
     let picked: Bool
 
     var body: some View {

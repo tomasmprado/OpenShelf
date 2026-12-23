@@ -1217,7 +1217,7 @@ final class LibraryModel: ObservableObject {
     /// short window — used after a remove or move, both of which are cheap
     /// to invert (the opposite shelf call) but easy to fat-finger from a
     /// context menu.
-    private func offerUndo(_ label: String, action: @escaping () async -> Void) {
+    func offerUndo(_ label: String, action: @escaping () async -> Void) {
         undoResetTask?.cancel()
         pendingUndo = PendingUndo(label: label, action: action)
         undoResetTask = Task { [weak self] in

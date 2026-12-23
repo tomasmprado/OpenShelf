@@ -1040,6 +1040,7 @@
 "Reload" = "Recarregar";
 "Select" = "Selecionar";
 "Select several books to move, rate or remove (or ⌘-click one)" = "Selecionar vários livros para mover, avaliar ou remover (ou ⌘-clique num)";
+"Select several books to change their place or take them off the list (or ⌘-click one)" = "Selecionar vários livros para mudar o lugar ou tirar da lista (ou ⌘-clique num)";
 "Select All" = "Selecionar tudo";
 "Select None" = "Não selecionar nada";
 "Selected" = "Selecionado";
