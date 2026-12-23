@@ -288,6 +288,15 @@ enum ShelfLibrary {
             }
         }
 
+        // My Books leaves some shelves out, like new ones; the page for editing them has all.
+        try {
+            for (const shelf of (await getDoc('/shelf/edit')).querySelectorAll('.displayShelfName')) {
+                const name = ((shelf.querySelector('a') || {}).textContent || '').trim();
+                const count = (shelf.textContent || '').match(/\\((\\d[\\d,]*)\\)/);
+                if (name && !seen.has(name)) seen.set(name, count ? parseInt(count[1].replace(/,/g, ''), 10) : null);
+            }
+        } catch (e) { /* what My Books has will do */ }
+
         const rows = [];
         seen.forEach((count, name) => rows.push({ name: name, count: count }));
         return JSON.stringify({ ok: true, rows: rows });

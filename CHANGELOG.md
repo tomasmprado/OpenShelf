@@ -63,6 +63,7 @@ order.
 - Undo in Discover didn't take the book off Want to Read.
 - A failed read of the home page cleared the progress of what you're reading.
 - Books whose date on Goodreads is only a year weren't counted in that year.
+- Shelves that Goodreads leaves out of My Books were missing from the sidebar.
 
 ## [3.6.0] — 2026-12-22
 
