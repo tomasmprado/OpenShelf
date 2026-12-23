@@ -12,11 +12,17 @@ struct OwnedBook: Codable, Sendable, Equatable, Identifiable {
     var added = Date()
 
     static let store = KeptStore<OwnedBook>(namespace: "owned")
+    /// The ones you don't want to read, by book id, and when you said so.
+    /// Apart from `OwnedBook`, or a Mac on an older version would sync the
+    /// mark away. Goodreads never hears of it.
+    static let unwanted = KeptStore<Date>(namespace: "not-to-read")
 
     var id: String { bookID }
     var asBook: Book {
-        Book(id: bookID, title: title, author: author, coverURL: coverURLString.flatMap(URL.init(string:)),
-             rating: nil, goodreadsID: bookID)
+        // A book Goodreads doesn't have is kept by its ISBN or Google's id.
+        let isbn = ISBN.normalized(bookID)
+        return Book(id: bookID, title: title, author: author, coverURL: coverURLString.flatMap(URL.init(string:)),
+                    rating: nil, isbn: isbn, goodreadsID: isbn == nil && !bookID.hasPrefix("gb:") ? bookID : nil)
     }
 
     /// The same work in any edition: Want to Read often has another one.
@@ -33,6 +39,7 @@ extension LibraryModel {
     func reloadOwned() async {
         owned = await OwnedBook.store.all()
         ownedIndex = OwnedBook.index(owned)
+        unwanted = Set(await OwnedBook.unwanted.all().keys)
     }
 
     func ownedCopy(_ bookID: String, _ title: String, _ author: String) -> OwnedBook? {
@@ -45,13 +52,41 @@ extension LibraryModel {
     func setAtHome(_ books: [Book], place: String?) async {
         for book in books {
             let id = ownedCopy(book.goodreadsID ?? book.id, book.title, book.author)?.bookID ?? book.goodreadsID ?? book.id
-            guard let place else { await OwnedBook.store.set(nil, for: id); continue }
+            guard let place else {
+                await OwnedBook.store.set(nil, for: id)
+                await OwnedBook.unwanted.set(nil, for: id)
+                continue
+            }
             var copy = owned[id] ?? OwnedBook(bookID: id, title: book.title, author: book.author,
                                               coverURLString: book.coverURL?.absoluteString, place: "")
             copy.place = place.trimmingCharacters(in: .whitespacesAndNewlines)
             await OwnedBook.store.set(copy, for: id)
         }
         await reloadOwned()
+    }
+
+    func isUnwanted(_ book: Book) -> Bool {
+        ownedCopy(book.goodreadsID ?? book.id, book.title, book.author).map { unwanted.contains($0.bookID) } ?? false
+    }
+
+    /// Says you don't want to read books you have, or takes it back. Only
+    /// here: nothing changes on Goodreads.
+    func setUnwanted(_ books: [Book], _ on: Bool) async {
+        if on { await setAtHome(books.filter { ownedCopy($0.goodreadsID ?? $0.id, $0.title, $0.author) == nil }, place: "") }
+        for copy in books.compactMap({ ownedCopy($0.goodreadsID ?? $0.id, $0.title, $0.author) }) {
+            await OwnedBook.unwanted.set(on ? Date() : nil, for: copy.bookID)
+        }
+        await reloadOwned()
+        guard on else { return }
+        // Suggested until now: off the lists on screen and the saved ones.
+        if recommendations.contains(where: { isUnwanted($0.book) }) {
+            recommendations.removeAll { isUnwanted($0.book) }
+            await DataCache.shared.write(recommendations, "picks", "v2")
+        }
+        if suggestions.contains(where: { isUnwanted($0.book) }) {
+            suggestions.removeAll { isUnwanted($0.book) }
+            await DataCache.shared.write(SavedSuggestions(items: suggestions, basis: suggestionBasis), "suggestions", "home")
+        }
     }
 
     /// The places in use, for the menus.
@@ -69,6 +104,7 @@ struct AtHomeMenu: View {
 
     var body: some View {
         let copies = books.compactMap { model.ownedCopy($0.goodreadsID ?? $0.id, $0.title, $0.author) }
+        let unwanted = !books.isEmpty && books.allSatisfy(model.isUnwanted)
         Menu(label) {
             ForEach(model.homePlaces, id: \.self) { place in
                 Button { set(place) } label: {
@@ -76,12 +112,12 @@ struct AtHomeMenu: View {
                 }
             }
             Button("New Place…", action: newPlace)
-            if !copies.isEmpty {
-                Divider()
-                Button("Not at Home") { set(nil) }
-            } else {
-                Button("Without a Place") { set("") }
+            if copies.isEmpty { Button("Without a Place") { set("") } }
+            Divider()
+            Button { Task { await model.setUnwanted(books, !unwanted) } } label: {
+                if unwanted { Label("Don’t Want to Read", systemImage: "checkmark") } else { Text("Don’t Want to Read") }
             }
+            if !copies.isEmpty { Button("Not at Home") { set(nil) } }
         }
     }
 
@@ -131,7 +167,8 @@ struct AtHomeSection: View {
         let copy = model.ownedCopy(bookID, book.title, book.author)
         return HStack(spacing: 10) {
             if let copy {
-                Label(copy.place.isEmpty ? String(localized: "You have it at home") : String(localized: "At home: \(copy.place)"),
+                Label((copy.place.isEmpty ? String(localized: "You have it at home") : String(localized: "At home: \(copy.place)"))
+                          + (model.unwanted.contains(copy.bookID) ? " · " + String(localized: "you don’t want to read it") : ""),
                       systemImage: "house").appFont(size: 12)
             }
             AtHomeMenu(model: model, books: books, label: copy == nil ? "At Home" : "Change") { placing = true }.fixedSize().controlSize(.small)
@@ -140,42 +177,39 @@ struct AtHomeSection: View {
     }
 }
 
-/// Every book you have at home, by place.
+/// Every book you have at home, by place, and apart the ones you don't want to read.
 struct AtHomePane: View {
     @ObservedObject var model: LibraryModel
     @State private var search = ""
     @State private var placing: OwnedBook?
 
-    private var places: [(place: String, books: [OwnedBook])] {
+    private var shown: [OwnedBook] {
         let needle = search.trimmingCharacters(in: .whitespaces)
-        let shown = model.owned.values.filter {
-            needle.isEmpty || [$0.title, $0.author, $0.place].contains { $0.localizedStandardContains(needle) }
-        }
-        return Dictionary(grouping: shown, by: \.place)
-            .map { (place: $0.key, books: $0.value.sorted { ($0.author, $0.title) < ($1.author, $1.title) }) }
+        return model.owned.values
+            .filter { needle.isEmpty || [$0.title, $0.author, $0.place].contains { $0.localizedStandardContains(needle) } }
+            .sorted { ($0.author, $0.title) < ($1.author, $1.title) }
+    }
+
+    private func places(_ books: [OwnedBook]) -> [(place: String, books: [OwnedBook])] {
+        Dictionary(grouping: books, by: \.place).map { (place: $0.key, books: $0.value) }
             // Books without a place last: they're the ones to sort out.
             .sorted { $0.place.isEmpty != $1.place.isEmpty ? $1.place.isEmpty : $0.place.localizedStandardCompare($1.place) == .orderedAscending }
     }
 
     var body: some View {
-        let places = places
+        let shown = shown
+        let unwanted = shown.filter { model.unwanted.contains($0.bookID) }
         Group {
             if model.owned.isEmpty {
-                EmptyPane(text: String(localized: "The paper books you have, and which shelf they’re on. Scan their barcodes one after another, or choose At Home in a book’s menu."))
-            } else if places.isEmpty {
+                EmptyPane(text: String(localized: "The paper books you have, and which shelf they’re on. Scan their barcodes one after another, or choose At Home in a book’s menu. The ones you don’t want to read get a part of their own. None of this goes to Goodreads."))
+            } else if shown.isEmpty {
                 EmptyPane(text: String(localized: "Nothing matches “\(search)”."))
             } else {
                 List {
-                    ForEach(places, id: \.place) { group in
-                        Section {
-                            ForEach(group.books) { row($0) }
-                        } header: {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(group.place.isEmpty ? String(localized: "Without a Place") : group.place).heading(14).foregroundStyle(.primary)
-                                Text(verbatim: "\(group.books.count)").appFont(size: 12, design: .serif).foregroundStyle(.secondary)
-                            }
-                        }
+                    ForEach(places(shown.filter { !model.unwanted.contains($0.bookID) }), id: \.place) { group in
+                        part(group.place.isEmpty ? String(localized: "Without a Place") : group.place, group.books)
                     }
+                    if !unwanted.isEmpty { part(String(localized: "Don’t Want to Read"), unwanted, showsPlace: true) }
                 }
                 .listStyle(.inset)
             }
@@ -192,7 +226,18 @@ struct AtHomePane: View {
         .sheet(item: $placing) { PlaceSheet(model: model, books: [$0.asBook]) }
     }
 
-    private func row(_ copy: OwnedBook) -> some View {
+    private func part(_ title: String, _ books: [OwnedBook], showsPlace: Bool = false) -> some View {
+        Section {
+            ForEach(books) { row($0, showsPlace: showsPlace) }
+        } header: {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).heading(14).foregroundStyle(.primary)
+                Text(verbatim: "\(books.count)").appFont(size: 12, design: .serif).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private func row(_ copy: OwnedBook, showsPlace: Bool) -> some View {
         HStack(spacing: 14) {
             BookCover(url: copy.asBook.coverURL, title: copy.title, author: copy.author, width: 30)
             VStack(alignment: .leading, spacing: 2) {
@@ -200,6 +245,7 @@ struct AtHomePane: View {
                 Text(copy.author).appFont(size: 12).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer(minLength: 8)
+            if showsPlace { Text(copy.place).appFont(size: 11).foregroundStyle(.secondary).lineLimit(1) }
             if let loan = model.loans[copy.bookID] {
                 Text("lent to \(loan.person)").appFont(size: 11).foregroundStyle(loan.isDue ? Color.rubric : Color.secondary)
             }

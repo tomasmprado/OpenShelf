@@ -45,11 +45,19 @@ enum ShelfCache {
         return Cached(entries: ShelfTitles.apply(cached.entries), fetched: cached.fetched)
     }
 
-    static func write(_ entries: [ShelfEntry], for shelf: Shelf) {
-        let payload = Cached(entries: entries, fetched: Date())
+    /// `fetched` is when Goodreads gave the shelf: a change made here doesn't make it newer.
+    static func write(_ entries: [ShelfEntry], for shelf: Shelf, fetched: Date = Date()) {
+        let payload = Cached(entries: entries, fetched: fetched)
         guard let data = try? JSONEncoder().encode(payload) else { return }
         try? data.write(to: file(for: shelf), options: .atomic)
         SpotlightIndex.update(entries, shelf: shelf)
+    }
+
+    /// A shelf with a new name keeps its books.
+    static func rename(_ old: Shelf, to new: Shelf) {
+        if let cached = read(old) { write(cached.entries, for: new, fetched: cached.fetched) }
+        SpotlightIndex.update([], shelf: old)
+        try? FileManager.default.removeItem(at: file(for: old))
     }
 
     static func clear() {

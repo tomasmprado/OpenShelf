@@ -7,6 +7,64 @@ landed on GitHub as one squashed "Initial commit" — 32 files changed,
 repeating that one message. Most of `Sources/GoodreadsGUI/` shows as newly
 added in that diff, meaning `v1.0.0` predates all of it.
 
+## [Unreleased]
+
+Changes show at once, books say who's who, and your authors' work comes in
+order.
+
+### Added
+
+- **Who's Who**: the people in a book, from Goodreads' list, each with their
+  other names and a note of yours ("Raskolnikov's sister"). Search it by any
+  name. It opens from Home, for the book you're reading, and in Book Details.
+- **An author's books in order**: the year each came out, which you've read,
+  and which to go on with. *Your Authors*, in Suggestions, lists the ones you
+  have more to read of.
+- **Next year's goal**: from mid-December to the end of January the app
+  suggests one, from your pace and the length of the books on Want to Read,
+  and you decide.
+- **Tidy Up**, on Read and in Stats: the books without a date or stars, one at
+  a time. The date can be just a month or a year. It replaces *Rate Unrated*.
+- **The whole year in one picture**, in Stats: every day you read, with the
+  days you finished a book ringed. Earlier years are a click away.
+- **Make and rename shelves** without going to the site: the + beside Shelves
+  in the sidebar, or right-click a shelf.
+- **Don't Want to Read**, in At Home: the books you have but won't read, in a
+  part of their own. Tick it when scanning, or choose it in a book's At Home
+  menu. They're never suggested, and nothing about them goes to Goodreads.
+
+### Changed
+
+- **Changes show at once.** Moving, rating, finishing and updating progress no
+  longer wait for Goodreads, which takes seconds to answer: the app shows them
+  straight away and sends them behind the screen, from a list kept on disk. If
+  Goodreads turns one down, the app says so and puts the book back. Selecting
+  several books changes them all in one go.
+- **Opening the app** shows what's saved without waiting for Goodreads' answer
+  about your session, and being offline no longer looks like being signed out.
+- **Suggestions** come from books you've read and authors you like; a book you
+  only want to read counts for little and is no longer said to be one you
+  loved. For favourites that were left out because Goodreads only listed
+  foreign editions of what's like them, the app now finds the edition in your
+  language. At most five suggestions come from the same book.
+- **Missing details fill in by themselves**: pages, genres and ratings for the
+  books on your shelves, a page at a time.
+- Reviews in your language come first in Book Details.
+- Covers are sharper.
+- The authors' map shows the whole world. Click it to move and zoom.
+
+### Fixed
+
+- The authors' map kept using the processor for as long as Stats was open.
+- The window was redrawn some thirty times while suggestions were prepared.
+- The same shelf was asked for several times in a row.
+- A book at home that Goodreads doesn't have opened another book's page.
+- Another edition of a book you've read, or passed on, was suggested again.
+- Undo in Discover didn't take the book off Want to Read.
+- A failed read of the home page cleared the progress of what you're reading.
+- Books whose date on Goodreads is only a year weren't counted in that year.
+- Shelves that Goodreads leaves out of My Books were missing from the sidebar.
+
 ## [3.6.0] — 2026-12-22
 
 ### Added

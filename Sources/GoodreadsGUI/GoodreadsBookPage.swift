@@ -76,6 +76,12 @@ enum GoodreadsBookPage {
         var reviewerFollowers: Int? = nil
     }
 
+    /// Those in `language` first, otherwise in Goodreads' order.
+    static func inOrder(_ reviews: [Review], language: String) -> [Review] {
+        let own = Set(reviews.filter { ReadingLanguages.guess(String($0.text.prefix(300))) == String(language.prefix(2)) }.map(\.id))
+        return reviews.filter { own.contains($0.id) } + reviews.filter { !own.contains($0.id) }
+    }
+
     static func fetch(bookID: String) async throws -> Detail {
         var request = URLRequest(url: URL(string: "https://www.goodreads.com/book/show/\(bookID)")!)
         request.setValue("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 "
@@ -116,18 +122,17 @@ enum GoodreadsBookPage {
     private static func htmlViaSession(bookID: String) async throws -> String {
         let session = WebSession.shared
         guard session.isSignedIn else { return "" }
-        return try await session.exclusive { () -> String in
-            try await session.ensureOnGoodreads()
-            return try await session.evaluate(
-                """
-                const response = await fetch('/book/show/' + encodeURIComponent(bookID), { credentials: 'include' });
-                if (!response.ok) return '';
-                return await response.text();
-                """,
-                arguments: ["bookID": bookID],
-                label: "book page \(bookID) (in session)"
-            )
-        }
+        try await session.ensureResident()
+        // Without holding the session: a slow page mustn't keep your changes waiting.
+        return try await session.evaluate(
+            """
+            const response = await fetch('/book/show/' + encodeURIComponent(bookID), { credentials: 'include' });
+            if (!response.ok) return '';
+            return await response.text();
+            """,
+            arguments: ["bookID": bookID],
+            label: "book page \(bookID) (in session)"
+        )
     }
 
     /// Everything the app reads from a book page's HTML — no network, so

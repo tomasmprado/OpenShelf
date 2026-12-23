@@ -288,6 +288,9 @@ final class KeptDataTests: XCTestCase {
         try XCTSkipUnless(!home.isEmpty && support.resolvingSymlinksInPath().path
             .hasPrefix(URL(fileURLWithPath: home).resolvingSymlinksInPath().path + "/"), "needs a throwaway home, not \(support.path)")
 
+        // What an earlier run in the same home left.
+        for namespace in DataCache.keptNamespaces { try? FileManager.default.removeItem(at: support.appendingPathComponent("GoodreadsGUI/cache/\(namespace)")) }
+
         let loan = Loan(bookID: "1", title: "T", author: "A", coverURLString: nil, person: "Ana", since: Date())
         await Loans.set(loan, for: "1")
         await MyReviews.keep(["1": "Boa", "2": ""])

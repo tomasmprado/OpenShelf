@@ -34,6 +34,39 @@ enum ShelfLibrary {
         let review: String?
     }
 
+    private struct Answer { let entries: [ShelfEntry], date: Date, changes: Int }
+    @MainActor private static var answers: [String: Answer] = [:]
+    @MainActor private static var loading: [String: Task<[ShelfEntry], Error>] = [:]
+
+    /// Your own shelf. Changes on their way go first, so that the page has
+    /// them; everyone asking at the same time shares one request; and `maxAge`
+    /// takes an answer from up to that many seconds ago.
+    @MainActor static func mine(_ shelf: Shelf, maxAge: TimeInterval = 0,
+                                onPage: @escaping @MainActor (Int, Int) -> Void = { _, _ in }) async throws -> [ShelfEntry] {
+        if let last = answers[shelf.name], last.changes == Outbox.shared.changes, -last.date.timeIntervalSinceNow < maxAge {
+            return last.entries
+        }
+        if let running = loading[shelf.name] { return try await running.value }
+        let task = Task {
+            defer { loading[shelf.name] = nil }
+            while true {
+                await LibraryModel.shared.sendOutbox()
+                guard Outbox.shared.queue.isEmpty else {
+                    throw AppError("Goodreads doesn’t have your last changes yet, so what you see is what’s saved here.")
+                }
+                let changes = Outbox.shared.changes
+                let entries = try await load(shelf, onPage: onPage)
+                guard changes == Outbox.shared.changes else { continue }     // you changed something meanwhile
+                answers[shelf.name] = Answer(entries: entries, date: Date(), changes: changes)
+                return entries
+            }
+        }
+        loading[shelf.name] = task
+        return try await task.value
+    }
+
+    @MainActor static func forgetAnswers() { answers = [:] }
+
     /// Fetches page 1 to learn the page count, then the rest `pageConcurrency`
     /// at a time — orchestrated from Swift, rather than one opaque JS call
     /// that pools internally, so `onPage` can report real per-page progress
@@ -254,6 +287,15 @@ enum ShelfLibrary {
                 seen.set(name, count);
             }
         }
+
+        // My Books leaves some shelves out, like new ones; the page for editing them has all.
+        try {
+            for (const shelf of (await getDoc('/shelf/edit')).querySelectorAll('.displayShelfName')) {
+                const name = ((shelf.querySelector('a') || {}).textContent || '').trim();
+                const count = (shelf.textContent || '').match(/\\((\\d[\\d,]*)\\)/);
+                if (name && !seen.has(name)) seen.set(name, count ? parseInt(count[1].replace(/,/g, ''), 10) : null);
+            }
+        } catch (e) { /* what My Books has will do */ }
 
         const rows = [];
         seen.forEach((count, name) => rows.push({ name: name, count: count }));

@@ -72,6 +72,8 @@ struct BookDetailView: View {
                                                                           options: .regularExpression),
                                    author: authorName, isbn: about?.isbn13 ?? about?.isbn ?? book.isbn)
                     friendsSection
+                    // Not while the page loads: it would say there are no characters.
+                    if let noteKey, about != nil || !isLoadingReviews { WhoIsWho(bookID: noteKey, goodreads: about?.characters ?? [], short: true) }
                     if let id = goodreadsID ?? (resolveError != nil ? book.id : nil) {
                         BookFileSection(bookID: id, title: book.title, author: authorName)
                         HStack(spacing: 24) {
@@ -449,9 +451,11 @@ struct BookDetailView: View {
         await model.finish(bookID: goodreadsID, title: book.title, rating: rating > 0 ? rating : nil,
                            dateRead: ShelfEntry.finishDate(of: goodreadsID, read: ShelfCache.read(.read)?.entries ?? []),
                            note: ReviewEditor.note(reviewText, posted: myReview))
-        // What you wrote stays in the box, as a draft, when it didn't go through.
+        // The shelves show it already; what you wrote stays in the box, as a
+        // draft, until Goodreads has it.
+        await model.sendOutbox()
         postError = model.status.flatMap { $0.isError ? $0.text : nil }
-        guard postError == nil else { return }
+        guard postError == nil, !Outbox.shared.queue.contains(where: { $0.change.bookID == goodreadsID }) else { return }
         savedRating = rating
         myReview = await MyReviews.all()[goodreadsID] ?? ""
         reviewText = myReview
@@ -550,7 +554,7 @@ struct BookDetailView: View {
     }
 
     private func apply(_ detail: GoodreadsBookPage.Detail) {
-        reviews = detail.reviews
+        reviews = GoodreadsBookPage.inOrder(detail.reviews, language: Bundle.main.preferredLocalizations.first ?? "en")
         pageLanguage = detail.language
         authorURL = detail.authorURL ?? detail.about?.authorURL
         series = detail.series

@@ -103,7 +103,7 @@ enum WebScripts {
             }
 
             let cover = img ? img.getAttribute('src') : null;
-            if (cover) cover = cover.replace(/\\._S[XY]\\d+_/, '._SY160_');
+            if (cover) cover = cover.replace(/\\._S[XY]\\d+_/, '._SY400_');
 
             let title = cellText(row, 'title');
             if (!title && link) title = (link.getAttribute('title') || '').trim();

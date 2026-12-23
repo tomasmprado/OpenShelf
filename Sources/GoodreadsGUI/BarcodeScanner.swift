@@ -207,6 +207,8 @@ struct BarcodeScanSheet: View {
     /// Every book scanned goes on the list of books at home, at `place`.
     @State var atHome = false
     @State private var place = ""
+    /// They're ones you don't want to read.
+    @State private var unwanted = false
 
     @State private var scanned: [Scanned] = []
     @State private var typed = ""
@@ -240,6 +242,7 @@ struct BarcodeScanSheet: View {
                         }
                     }
                 }
+                if atHome { Toggle("I don’t want to read them", isOn: $unwanted).toggleStyle(.checkbox) }
                 if let latest = scanned.first {
                     latestCard(latest)
                 } else {
@@ -342,6 +345,8 @@ struct BarcodeScanSheet: View {
                     if let shelf = item.shelf {
                         Label(String(localized: "On \(shelf)"), systemImage: "checkmark.circle.fill")
                             .appFont(size: 12).foregroundStyle(.green)
+                    } else if model.isUnwanted(book) {
+                        Text("Don’t Want to Read").appFont(size: 12).foregroundStyle(.secondary)
                     } else {
                         HStack(spacing: 6) {
                             ForEach(Shelf.builtIn) { shelf in
@@ -426,6 +431,7 @@ struct BarcodeScanSheet: View {
     private func keepAtHome(_ isbn: String) async {
         guard atHome, let book = scanned.first(where: { $0.isbn == isbn })?.book else { return }
         await model.setAtHome([book], place: place)
+        if unwanted { await model.setUnwanted([book], true) }
         if let index = scanned.firstIndex(where: { $0.isbn == isbn }) { scanned[index].home = true }
     }
 

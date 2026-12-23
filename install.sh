@@ -40,14 +40,16 @@ KEYCHAIN="${HOME}/Library/Keychains/login.keychain-db"
 
 bold() { printf '\033[1m%s\033[0m\n' "$*"; }
 info() { printf '  %s\n' "$*"; }
-die() {
+die()
+{
   printf '\033[31merror:\033[0m %s\n' "$*" >&2
   exit 1
 }
 
 WORK="$(mktemp -d)"
 MOUNTED=""
-cleanup() {
+cleanup()
+{
   [[ -n "${MOUNTED}" ]] && hdiutil detach -quiet "${MOUNTED}" 2>/dev/null || true
   rm -rf "${WORK}"
 }

@@ -102,6 +102,8 @@ struct ReadingStats: Equatable {
     var topGenres: [GenreCount] = []
     /// Books read more than once, most reads first.
     var reread: [ShelfEntry] = []
+    /// Books read without any date, which no year counts.
+    var undated = 0
     /// How many of the books read have a known page count / genre list.
     var booksWithExtras = 0
 
@@ -120,7 +122,8 @@ struct ReadingStats: Equatable {
         let yearAgo = calendar.date(byAdding: .year, value: -1, to: now) ?? now
 
         // Each read counts, as in Goodreads' own Reading Challenge.
-        for entry in entries { for date in entry.datesRead {
+        for entry in entries { for text in entry.readDateTexts {
+            guard let date = Suggestions.parseDate(text) else { continue }
             let year = calendar.component(.year, from: date)
             perYear[year, default: 0] += 1
             if let pages = extras[entry.bookID]?.pages {
@@ -130,7 +133,8 @@ struct ReadingStats: Equatable {
                 lastYearByNow.books += 1
                 lastYearByNow.pages += extras[entry.bookID]?.pages ?? 0
             }
-            if year == thisYear {
+            // Only the year is known: no month to count it in.
+            if year == thisYear, text.count > 4 {
                 perMonth[calendar.component(.month, from: date) - 1] += 1
             }
         } }
@@ -186,6 +190,7 @@ struct ReadingStats: Equatable {
             topGenres: Array(topGenres),
             reread: entries.filter { $0.readDateTexts.count > 1 }
                 .sorted { ($0.readDateTexts.count, $1.title) > ($1.readDateTexts.count, $0.title) },
+            undated: entries.filter { $0.datesRead.isEmpty }.count,
             booksWithExtras: withExtras
         )
     }
@@ -268,6 +273,7 @@ struct StatsPane: View {
         let year = Calendar.current.component(.year, from: Date())
         return VStack(alignment: .leading, spacing: 16) {
             YearShelf(model: model, goal: prefs.yearlyGoal, height: 132)
+            GoalPlanLine(model: model)
             HStack {
                 Text("Books read each month this year").heading(13)
                 Spacer()
@@ -369,6 +375,13 @@ struct StatsPane: View {
             Text("Books per Year").heading()
             bars(stats.byYear.suffix(10).map { (String($0.year), $0.count) }, "Year", "Books", current: thisYear, height: 160)
                 .accessibilityLabel(Text("Books per year"))
+            if stats.undated > 0 {
+                HStack(spacing: 8) {
+                    Text("Without a date, so not here: \(stats.undated).").foregroundStyle(.secondary)
+                    Button("Tidy Up…") { model.activeSheet = .tidy }.textLink()
+                }
+                .appFont(size: 11)
+            }
         }
     }
 

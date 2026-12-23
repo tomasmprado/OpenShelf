@@ -12,7 +12,11 @@ final class WebSession: NSObject, ObservableObject {
 
     static let shared = WebSession()
 
-    @Published private(set) var isSignedIn = false
+    /// As it was last time, until Goodreads has been asked: that takes seconds.
+    @Published private(set) var isSignedIn = UserDefaults.standard.bool(forKey: WebSession.signedInKey) {
+        didSet { UserDefaults.standard.set(isSignedIn, forKey: Self.signedInKey) }
+    }
+    nonisolated static let signedInKey = "wasSignedIn"
     @Published private(set) var isBusy = false
 
     let webView: WKWebView
@@ -95,7 +99,7 @@ final class WebSession: NSObject, ObservableObject {
         return await task.value
     }
 
-    private static var robotCheckMessage: String {
+    static var robotCheckMessage: String {
         String(localized: "Goodreads is checking that you’re not a robot. Try again in a few minutes; if it goes on, turn on the Browser button in Settings → Troubleshooting and finish the check there.")
     }
 
@@ -372,21 +376,23 @@ final class WebSession: NSObject, ObservableObject {
     // MARK: - Session state
 
     /// Loads a page that only exists for signed-in users. A redirect to the
-    /// sign-in form is the tell.
-    @discardableResult
-    func refreshSignInState() async -> Bool {
+    /// sign-in form is the tell. Nil when Goodreads couldn't be asked.
+    func askSignedIn() async -> Bool? {
         isBusy = true
         defer { isBusy = false }
 
-        do {
-            try await exclusive {
-                try await load(URL(string: "https://www.goodreads.com/review/list")!)
-            }
+        return try? await exclusive {
+            try await load(URL(string: "https://www.goodreads.com/review/list")!)
             let path = webView.url?.absoluteString ?? ""
             isSignedIn = !path.contains("sign_in") && !path.contains("/user/new")
-        } catch {
-            isSignedIn = false
+            return isSignedIn
         }
+    }
+
+    /// Being offline doesn't sign you out: without an answer it stays as it was.
+    @discardableResult
+    func refreshSignInState() async -> Bool {
+        _ = await askSignedIn()
         return isSignedIn
     }
 
@@ -409,6 +415,7 @@ final class WebSession: NSObject, ObservableObject {
             try await load(URL(string: "https://www.goodreads.com/user/sign_out")!)
         }
         await clearGoodreadsCookies()
+        isSignedIn = false
         await refreshSignInState()
     }
 

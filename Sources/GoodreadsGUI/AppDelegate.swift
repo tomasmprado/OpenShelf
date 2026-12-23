@@ -21,6 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             await LibraryModel.shared.buildRecommendations()
             await LibraryModel.shared.loadAuthorCountries(lookUp: true)
             await InfluenceAtlas.shared.load()
+            while !Task.isCancelled {
+                await LibraryModel.shared.fillQuietly()
+                try? await Task.sleep(for: .seconds(12 * 3600))
+                await LibraryModel.shared.buildRecommendations(force: true)
+            }
         }
         LetterBox.shared.startDelivering()
         Task { await LibraryModel.shared.reloadLoans(); await LibraryModel.shared.reloadOwned() }
@@ -31,6 +36,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         ReadingReminder.registerCategory()
         ReadingReminder.reschedule()
+    }
+
+    /// The last changes get a moment to reach Goodreads; any that don't go on the next launch.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !Outbox.shared.queue.isEmpty, Connectivity.shared.isOnline else { return .terminateNow }
+        Task {
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await LibraryModel.shared.sendOutbox() }
+                group.addTask { try? await Task.sleep(for: .seconds(8)) }
+                await group.next()
+                sender.reply(toApplicationShouldTerminate: true)
+            }
+        }
+        return .terminateLater
     }
 
     // MARK: - Notifications

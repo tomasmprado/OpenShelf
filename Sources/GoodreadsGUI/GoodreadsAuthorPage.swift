@@ -90,6 +90,71 @@ enum GoodreadsAuthorPage {
         )
     }
 
+    /// One of the author's works, from the full list of their books.
+    struct Work: Codable, Equatable {
+        let id: String              // Goodreads book id
+        let workID: String?
+        let title: String
+        let coverURL: URL?
+        /// When it first came out.
+        let year: Int?
+        let average: Double?
+        let ratings: Int
+    }
+
+    /// The author's hundred most read works. A few seconds: Goodreads is asked
+    /// from the page that's loaded, so the shared web view stays free.
+    @MainActor static func works(url: URL) async throws -> [Work] {
+        guard let id = url.path.firstMatch(of: /\/show\/(\d+)/)?.1 else { throw AppError("Couldn't read this author's page.") }
+        let session = WebSession.shared
+        try await session.ensureResident()
+        let raw = try await session.evaluate(worksScript, arguments: ["author": String(id)], label: "author works")
+        guard let result = try? JSONDecoder().decode(WorksResult.self, from: Data(raw.utf8)), result.ok, let rows = result.rows else {
+            throw AppError("Couldn't read this author's page.")
+        }
+        return rows.compactMap { row in
+            guard !row.id.isEmpty, !row.title.isEmpty else { return nil }
+            return Work(id: row.id, workID: row.work, title: row.title, coverURL: row.cover.flatMap(URL.init(string:)),
+                        year: number(#"published\s+(-?\d+)"#, in: row.line).map { Int($0) }, average: number(#"([\d.]+)\s+avg"#, in: row.line),
+                        ratings: number(#"([\d,]+)\s+ratings?"#, in: row.line).map { Int($0) } ?? 0)
+        }
+    }
+
+    /// "4.02 avg rating — 1,234 ratings — published 2012 — 13 editions"
+    static func number(_ pattern: String, in line: String) -> Double? {
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+              let range = Range(match.range(at: 1), in: line) else { return nil }
+        return Double(line[range].replacingOccurrences(of: ",", with: ""))
+    }
+
+    private struct WorksResult: Decodable {
+        struct Row: Decodable { let id: String, work: String?, title: String, cover: String?, line: String }
+        let ok: Bool
+        let rows: [Row]?
+    }
+
+    private static let worksScript = WebScripts.dom + """
+    try {
+        const doc = await getDoc('/author/list/' + author + '?page=1&per_page=100');
+        const clean = (el) => ((el || {}).textContent || '').replace(/\\s+/g, ' ').trim();
+        const rows = [];
+        for (const row of doc.querySelectorAll('table.tableList tr[itemtype="http://schema.org/Book"]')) {
+            const link = row.querySelector('.bookTitle');
+            // Books they only translated, illustrated or edited have the author further down.
+            const writer = row.querySelector('a.authorName');
+            if (!link || (writer && !(writer.getAttribute('href') || '').includes('/show/' + author))) continue;
+            const work = [...row.querySelectorAll('a[href*="/work/"]')].map(a => (a.getAttribute('href').match(/\\/work\\/(?:editions\\/)?(\\d+)/) || [])[1]).find(Boolean);
+            const cover = row.querySelector('img');
+            rows.push({ id: bookIdFrom(link.getAttribute('href')), work: work || null, title: clean(link),
+                        cover: cover ? cover.getAttribute('src') : null, line: clean(row.querySelector('.minirating') ? row.querySelector('.minirating').parentElement : row) });
+        }
+        return JSON.stringify({ ok: true, rows: rows });
+    } catch (e) {
+        return JSON.stringify({ ok: false, error: String(e && e.message ? e.message : e) });
+    }
+    """
+
     private struct Result: Decodable {
         let ok: Bool
         let name: String?

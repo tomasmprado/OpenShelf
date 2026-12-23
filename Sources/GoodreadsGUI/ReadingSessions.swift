@@ -53,6 +53,41 @@ enum ReadingLog {
         return days
     }
 
+    /// What you read each day.
+    static func titlesByDay(_ records: [ReadingRecord], progress: [String: [ProgressPoint]], titles: [String: String],
+                            calendar: Calendar = .current) -> [Date: [String]] {
+        var days: [Date: Set<String>] = [:]
+        for record in records { days[calendar.startOfDay(for: record.start), default: []].insert(record.bookID.flatMap { titles[$0] } ?? record.title) }
+        for (id, points) in progress {
+            guard let title = titles[id] else { continue }
+            for point in points { days[calendar.startOfDay(for: point.date), default: []].insert(title) }
+        }
+        return days.mapValues { $0.sorted() }
+    }
+
+    /// The books finished each day, where the day is known.
+    static func finishDays(_ read: [ShelfEntry], calendar: Calendar = .current) -> [Date: [String]] {
+        var days: [Date: [String]] = [:]
+        for entry in read {
+            for text in entry.readDateTexts where ReadDates.parts(text)?.day != nil {
+                if let date = Suggestions.parseDate(text) { days[calendar.startOfDay(for: date), default: []].append(entry.title) }
+            }
+        }
+        return days
+    }
+
+    /// The year in weeks from Monday, with nil for the days of other years.
+    static func weeks(of year: Int, calendar: Calendar = .current) -> [[Date?]] {
+        guard let first = calendar.date(from: DateComponents(year: year, month: 1, day: 1)),
+              let count = calendar.range(of: .day, in: .year, for: first)?.count else { return [] }
+        let before = (calendar.component(.weekday, from: first) + 5) % 7      // Monday = 0
+        let days: [Date?] = Array(repeating: nil, count: before) + (0..<count).map { calendar.date(byAdding: .day, value: $0, to: first) }
+        return stride(from: 0, to: days.count, by: 7).map { start in
+            let week = Array(days[start..<min(start + 7, days.count)])
+            return week + Array(repeating: nil, count: 7 - week.count)
+        }
+    }
+
     /// "1 h 20 min", "45 min".
     static func duration(_ seconds: TimeInterval) -> String {
         let formatter = DateComponentsFormatter()
@@ -118,32 +153,49 @@ enum ReadingLog {
     }
 }
 
-/// Stats: time spent reading this year, your pace, and a calendar of the
-/// days you read.
+/// Stats: time spent reading in a year, and all its days in one picture.
 struct ReadingTimeCard: View {
     @ObservedObject var model: LibraryModel
-    private let weeks = 26
+    @State private var year = Calendar.current.component(.year, from: Date())
+    @State private var finished: [Date: [String]] = [:]
+    @State private var titles: [String: String] = [:]
 
     var body: some View {
         let calendar = Calendar.current
-        let year = calendar.component(.year, from: Date())
-        let thisYear = model.readingLog.filter { calendar.component(.year, from: $0.start) == year }
-        let seconds = thisYear.reduce(0) { $0 + $1.seconds }
         let byDay = ReadingLog.secondsByDay(model.readingLog)
-        let days = ReadingLog.readingDays(model.readingLog, progress: model.progressHistory)
+        let days = ReadingLog.readingDays(model.readingLog, progress: model.progressHistory).union(finished.keys)
+        let books = ReadingLog.titlesByDay(model.readingLog, progress: model.progressHistory, titles: titles)
+        let seconds = byDay.filter { calendar.component(.year, from: $0.key) == year }.values.reduce(0, +)
+        let years = days.map { calendar.component(.year, from: $0) }
 
         VStack(alignment: .leading, spacing: 14) {
-            Text("Reading Time").heading()
-            HStack(spacing: 40) {
-                figure(seconds > 0 ? ReadingLog.duration(TimeInterval(seconds)) : "—", String(localized: "this year"))
-                figure("\(days.filter { calendar.component(.year, from: $0) == year }.count)", String(localized: "days read"))
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Days You Read").heading()
+                Spacer()
+                if let first = years.min(), first < calendar.component(.year, from: Date()) {
+                    Button { year -= 1 } label: { Image(systemName: "chevron.left") }.disabled(year <= first)
+                        .accessibilityLabel(Text("Previous Year"))
+                    Text(verbatim: String(year)).appFont(size: 13, design: .serif).monospacedDigit()
+                    Button { year += 1 } label: { Image(systemName: "chevron.right") }.disabled(year >= calendar.component(.year, from: Date()))
+                        .accessibilityLabel(Text("Next Year"))
+                }
             }
-            calendarGrid(byDay: byDay, days: days, calendar: calendar)
-            Text("From Kobo’s reading time, the days a book was open in Apple Books, and your progress updates.")
+            .buttonStyle(.borderless)
+            HStack(spacing: 40) {
+                figure("\(years.filter { $0 == year }.count)", String(localized: "days read"))
+                if seconds > 0 { figure(ReadingLog.duration(TimeInterval(seconds)), String(localized: "of reading time")) }
+            }
+            grid(ReadingLog.weeks(of: year, calendar: calendar), byDay: byDay, days: days, books: books, calendar: calendar)
+            Text("From Kobo’s reading time, the days a book was open in Apple Books, your progress updates and the days you finished a book, which are ringed.")
                 .appFont(size: 11).foregroundStyle(.secondary)
         }
         .pagePart()
         .task { if model.readingLog.isEmpty { model.readingLog = await ReadingLog.all() } }
+        .task(id: model.readingStats?.totalRead) {
+            let read = ShelfCache.read(.read)?.entries ?? []
+            finished = ReadingLog.finishDays(read)
+            titles = Dictionary((read + model.currentlyReading).map { ($0.bookID, $0.title) }, uniquingKeysWith: { first, _ in first })
+        }
     }
 
     private func figure(_ value: String, _ label: String) -> some View {
@@ -153,30 +205,42 @@ struct ReadingTimeCard: View {
         }
     }
 
-    /// The last 26 weeks, a column a week, Monday at the top.
-    private func calendarGrid(byDay: [Date: Int], days: Set<Date>, calendar: Calendar) -> some View {
+    /// A column a week, Monday at the top, with the months above.
+    private func grid(_ weeks: [[Date?]], byDay: [Date: Int], days: Set<Date>, books: [Date: [String]], calendar: Calendar) -> some View {
         let today = calendar.startOfDay(for: Date())
-        let weekday = (calendar.component(.weekday, from: today) + 5) % 7      // Monday = 0
-        let firstMonday = calendar.date(byAdding: .day, value: -weekday - (weeks - 1) * 7, to: today) ?? today
         return HStack(alignment: .top, spacing: 3) {
-            ForEach(0..<weeks, id: \.self) { week in
+            ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
                 VStack(spacing: 3) {
-                    ForEach(0..<7, id: \.self) { day in
-                        let date = calendar.date(byAdding: .day, value: week * 7 + day, to: firstMonday) ?? today
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(color(seconds: byDay[date] ?? 0, read: days.contains(date), future: date > today))
-                            .frame(width: 11, height: 11)
-                            .help(tooltip(date, seconds: byDay[date] ?? 0, read: days.contains(date)))
+                    // The month's name over the week its 1st is in.
+                    let first = week.compactMap { $0 }.first { calendar.component(.day, from: $0) == 1 }
+                    Color.clear.frame(height: 13).overlay(alignment: .leading) {
+                        if let first {
+                            Text(calendar.shortMonthSymbols[calendar.component(.month, from: first) - 1])
+                                .appFont(size: 10, design: .serif).foregroundStyle(.secondary).fixedSize()
+                        }
+                    }
+                    ForEach(0..<7, id: \.self) { index in
+                        if let date = week[index] {
+                            let read = days.contains(date)
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(color(seconds: byDay[date] ?? 0, read: read, future: date > today))
+                                .overlay { if finished[date] != nil { RoundedRectangle(cornerRadius: 2).strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.2) } }
+                                .aspectRatio(1, contentMode: .fit)
+                                .help(tooltip(date, seconds: byDay[date] ?? 0, books: books[date] ?? []))
+                        } else {
+                            Color.clear.aspectRatio(1, contentMode: .fit)
+                        }
                     }
                 }
+                .frame(maxWidth: 15)
             }
         }
-        .accessibilityLabel(Text("Days you read in the last six months"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("Days you read in \(String(year)): \(days.filter { calendar.component(.year, from: $0) == year }.count)"))
     }
 
     private func color(seconds: Int, read: Bool, future: Bool) -> Color {
-        if future { return .clear }
-        guard read || seconds > 0 else { return Color.primary.opacity(0.07) }
+        guard read || seconds > 0 else { return Color.primary.opacity(future ? 0.03 : 0.07) }
         switch seconds {
         case 0..<900:    return Color.rubric.opacity(0.4)
         case 900..<2700: return Color.rubric.opacity(0.7)
@@ -184,9 +248,10 @@ struct ReadingTimeCard: View {
         }
     }
 
-    private func tooltip(_ date: Date, seconds: Int, read: Bool) -> String {
-        let day = date.formatted(date: .abbreviated, time: .omitted)
-        if seconds >= 60 { return "\(day) · \(ReadingLog.duration(TimeInterval(seconds)))" }
-        return read ? "\(day) · \(String(localized: "read"))" : day
+    private func tooltip(_ date: Date, seconds: Int, books: [String]) -> String {
+        var lines = [date.formatted(date: .long, time: .omitted) + (seconds >= 60 ? " · \(ReadingLog.duration(TimeInterval(seconds)))" : "")]
+        lines += books.filter { !(finished[date] ?? []).contains($0) }
+        lines += (finished[date] ?? []).map { String(localized: "You finished \($0)") }
+        return lines.joined(separator: "\n")
     }
 }

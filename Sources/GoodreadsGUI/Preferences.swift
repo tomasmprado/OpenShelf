@@ -84,6 +84,11 @@ final class Preferences: ObservableObject {
         }
     }
 
+    /// Goals chosen ahead, by year.
+    @Published var plannedGoals: [String: Int] {
+        didSet { defaults.set(plannedGoals, forKey: Keys.plannedGoals) }
+    }
+
     /// Days a week you'd like to read — Home's gentle weekly goal.
     @Published var weeklyReadingDays: Int {
         didSet {
@@ -211,6 +216,7 @@ final class Preferences: ObservableObject {
         static let unknown  = "includeUnknownLanguage"
         static let apiKey   = "googleBooksAPIKey"
         static let goal     = "yearlyGoal"
+        static let plannedGoals = "plannedGoals"
         static let weekDays = "weeklyReadingDays"
         static let useChallenge = "useGoodreadsChallenge"
         static let browserButton = "showBrowserButton"
@@ -239,6 +245,7 @@ final class Preferences: ObservableObject {
 
         let goal = defaults.integer(forKey: Keys.goal)
         yearlyGoal = goal > 0 ? goal : 24
+        plannedGoals = defaults.dictionary(forKey: Keys.plannedGoals) as? [String: Int] ?? [:]
         let weekDays = defaults.integer(forKey: Keys.weekDays)
         weeklyReadingDays = (1...7).contains(weekDays) ? weekDays : 5
         useGoodreadsChallenge = defaults.object(forKey: Keys.useChallenge) as? Bool ?? true
@@ -491,7 +498,7 @@ struct PreferencesView: View {
                 Text("iCloud")
             } footer: {
                 Text(CloudSync.isAvailable
-                     ? String(localized: "Your notes, quotes, words, review drafts and letters, progress history, reading time, the books you stopped reading, lent or have at home, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads.")
+                     ? String(localized: "Your notes, quotes, words, characters, review drafts and letters, progress history, reading time, the books you stopped reading, lent or have at home, Discover's swipes and what it has learnt, and your bingo card go to your other Macs signed in to the same iCloud, through an OpenShelf folder in iCloud Drive. Turn it on on each Mac. Shelves and ratings already come from Goodreads.")
                      : String(localized: "Turn on iCloud Drive in System Settings → Apple Account → iCloud to keep your notes, letters and progress in step with your other Macs."))
                     .appFont(size: 11)
                     .foregroundStyle(.secondary)
@@ -559,7 +566,7 @@ struct PreferencesView: View {
             } header: {
                 Text("Backup")
             } footer: {
-                Text("Your notes, quotes, words and review drafts, your progress history and the books you stopped reading, lent or have at home exist only on this Mac. Save them, with a copy of your Goodreads reviews, to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight.")
+                Text("Your notes, quotes, words, characters and review drafts, your progress history and the books you stopped reading, lent or have at home exist only on this Mac. Save them, with a copy of your Goodreads reviews, to a file you keep elsewhere, like iCloud Drive. Automatic backups keep the last eight.")
                     .appFont(size: 11)
                     .foregroundStyle(.secondary)
             }

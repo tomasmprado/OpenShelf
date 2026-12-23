@@ -99,7 +99,7 @@ final class InfluenceSuggestionTests: XCTestCase {
     func testInfluencesCountAndExplainThemselves() {
         let book = Book(id: "k1", title: "The Trial", author: "Franz Kafka", coverURL: nil, rating: nil, isbn: nil)
         let picks = Recommender.rank([Candidate(book: book, sources: [.influence("Franz Kafka", shaped: ["José Saramago", "Jorge Luis Borges"])])],
-                                     profile: TasteProfile(), excluded: [])
+                                     profile: TasteProfile(), known: KnownBooks())
         XCTAssertEqual(picks.first?.book.title, "The Trial")
         XCTAssertTrue(picks.first?.reason.contains("José Saramago") ?? false)
     }
