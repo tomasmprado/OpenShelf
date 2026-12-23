@@ -7,9 +7,7 @@ Goodreads / Native GoodReads.)
 [Guide](https://tomasmprado.github.io/OpenShelf/docs.html) ·
 [What's new](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
-**Latest:** 3.6 — a new, bookish look; quotes photographed from the page, with
-page and theme; the paper books you have at home; words you meet; prices, lent
-books and rereads. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
+**Latest:** 3.7 — Changes show at once, books say who's who, and your authors' work comes in order. [Every version](https://tomasmprado.github.io/OpenShelf/changelog.html)
 
 ## Features
 
