@@ -30,6 +30,8 @@ password on disk.
 | Reading progress | home-feed widget automation (`/user_status/create` is confirmed gone — see below) |
 | Rating + date read | `POST /review/create` |
 | Shelf discovery | shelf links scraped from the My Books sidebar |
+| New shelf, new name | `POST /user_shelves`, `PUT /user_shelves/<id>` (ids and tokens from the forms on `/shelf/edit`), then the list is read back |
+| An author's books | `/author/list/<id>?per_page=100`; each row links to its work, which is how a translation on your shelves is matched |
 | Suggestions | recent Read shelf → author search → edition language check |
 
 A plain, unauthenticated Goodreads `auto_complete` search is still in the app
@@ -475,6 +477,11 @@ Sources/GoodreadsGUI/
   ReadingReminder.swift   the daily reading notification
   ShelfFilters.swift      shelf filters, your Want to Read order, search across shelves
   BookNotes.swift         your notes and quotes per book
+  WhoIsWho.swift          a book's characters, with your notes on them
+  AuthorPath.swift        an author's books in order, and which to go on with
+  GoalPlan.swift          the suggested goal for the year to come
+  TidyLibrary.swift       read books without a date or stars, one at a time
+  ShelfNameSheet.swift    making and renaming shelves
   TasteComparison.swift   comparing your Read shelf with a friend's
   NewReleases.swift       new books by authors you read
   YearInReview.swift      the Year in Books card

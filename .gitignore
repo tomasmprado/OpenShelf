@@ -10,6 +10,7 @@ OpenShelf*.app/
 # what it needs to run.
 build-app.sh
 build-dmg.sh
+release.sh
 make-icns.sh
 AppIcon.icns
 icon-source.png

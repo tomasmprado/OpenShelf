@@ -9,8 +9,26 @@ added in that diff, meaning `v1.0.0` predates all of it.
 
 ## [Unreleased]
 
+Changes show at once, books say who's who, and your authors' work comes in
+order.
+
 ### Added
 
+- **Who's Who**: the people in a book, from Goodreads' list, each with their
+  other names and a note of yours ("Raskolnikov's sister"). Search it by any
+  name. It opens from Home, for the book you're reading, and in Book Details.
+- **An author's books in order**: the year each came out, which you've read,
+  and which to go on with. *Your Authors*, in Suggestions, lists the ones you
+  have more to read of.
+- **Next year's goal**: from mid-December to the end of January the app
+  suggests one, from your pace and the length of the books on Want to Read,
+  and you decide.
+- **Tidy Up**, on Read and in Stats: the books without a date or stars, one at
+  a time. The date can be just a month or a year. It replaces *Rate Unrated*.
+- **The whole year in one picture**, in Stats: every day you read, with the
+  days you finished a book ringed. Earlier years are a click away.
+- **Make and rename shelves** without going to the site: the + beside Shelves
+  in the sidebar, or right-click a shelf.
 - **Don't Want to Read**, in At Home: the books you have but won't read, in a
   part of their own. Tick it when scanning, or choose it in a book's At Home
   menu. They're never suggested, and nothing about them goes to Goodreads.
@@ -44,6 +62,7 @@ added in that diff, meaning `v1.0.0` predates all of it.
 - Another edition of a book you've read, or passed on, was suggested again.
 - Undo in Discover didn't take the book off Want to Read.
 - A failed read of the home page cleared the progress of what you're reading.
+- Books whose date on Goodreads is only a year weren't counted in that year.
 
 ## [3.6.0] — 2026-12-22
 
