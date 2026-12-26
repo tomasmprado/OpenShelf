@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenShelf: Store Add-ons</title>
+<meta name="description" content="How to add a store or library to OpenShelf, and how to write an add-on for one.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="doc.css">
+</head>
+<body class="guide">
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="./">
+      <img class="mark" src="mark.png" alt="" width="28" height="28">
+      <span>OpenShelf</span>
+    </a>
+    <nav>
+      <a href="./#features">Features</a>
+      <a class="here" href="docs.html">Guide</a>
+      <a href="changelog.html">What's New</a>
+      <a href="./#faq">FAQ</a>
+      <a href="https://github.com/tomasmprado/OpenShelf">GitHub</a>
+      <a class="cta-small" href="https://github.com/tomasmprado/OpenShelf/releases/latest">Download</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <aside class="toc" aria-label="Contents">
+    <p>Store add-ons</p>
+    <ol><li><a href="#use">Using them</a></li><li><a href="#write">Your first add-on</a></li><li><a href="#header">The first lines</a></li><li><a href="#search">search</a></li><li><a href="#download">download</a></li><li><a href="#tools">load and log</a></li><li><a href="#try">Trying it out</a></li><li><a href="#paid">Stores that sell</a></li><li><a href="#limits">What it can’t do</a></li><li><a href="#examples">Whole examples</a></li><li><a href="#calibre">Coming from Calibre</a></li></ol>
+    <p><a href="docs.html">← The guide</a></p>
+  </aside>
+
+  <article>
+    <div class="intro">
+      <h1>Store add-ons</h1>
+      <p>One small JavaScript file teaches OpenShelf to look for a book at a store or library, and to bring its EPUB home.</p>
+    </div>
+    <p class="version-date">Arrives with OpenShelf 3.10.</p>
+    <nav class="toc-mobile" aria-label="Contents"><ol><li><a href="#use">Using them</a></li><li><a href="#write">Your first add-on</a></li><li><a href="#header">The first lines</a></li><li><a href="#search">search</a></li><li><a href="#download">download</a></li><li><a href="#tools">load and log</a></li><li><a href="#try">Trying it out</a></li><li><a href="#paid">Stores that sell</a></li><li><a href="#limits">What it can’t do</a></li><li><a href="#examples">Whole examples</a></li><li><a href="#calibre">Coming from Calibre</a></li></ol></nav>
+
+    <section id="use">
+      <h2>Using them</h2>
+      <p>In a book's details, under <strong>Your Copy</strong>, click <strong>Get from a Store…</strong>. The app asks all your stores at once. <strong>Download</strong> keeps the EPUB or PDF with the book, ready for Apple Books or your Kobo. <strong>Open Page</strong> shows the store's own page inside the app: what you download there is kept with the book too.</p>
+      <p>Four come with the app: <strong>Project Gutenberg</strong>, <strong>Projecto Adamastor</strong>, <strong>Wikisource</strong> and <strong>Standard Ebooks</strong>. They give their books away, and you can turn each one off in <span class="path">Settings → Reading Apps → Store Add-ons</span>.</p>
+      <p>To add another, choose its file there or paste its address. Before keeping it, the app tells you which sites it reaches. Add only the ones you trust.</p>
+    </section>
+
+    <section id="write">
+      <h2>Your first add-on</h2>
+      <p>An add-on is a text file that ends in <code>.js</code>: a few lines that say what it is, and a function called <code>search</code>. This is a whole one, for a made-up store:</p>
+      <pre><code>// ==OpenShelf Store==
+// @id       org.example.books
+// @name     Example Books
+// @version  1.0
+// @about    Free ebooks in Portuguese
+// @site     example.org
+// ==/OpenShelf Store==
+
+async function search(book) {
+    const page = await load('https://example.org/search?q=' + encodeURIComponent(book.title));
+    return [...page.document().querySelectorAll('.book')].map((item) =&gt; ({
+        title: item.querySelector('h2').textContent,
+        author: item.querySelector('.author')?.textContent,
+        format: 'EPUB',
+        page: item.querySelector('a').href,
+        download: item.querySelector('a.epub')?.href,
+    }));
+}</code></pre>
+      <p>Change the address and the selectors to your store's, save it, and <a href="#try">try it</a>. It's plain modern JavaScript, as in Safari. There's nothing to install or build.</p>
+    </section>
+
+    <section id="header">
+      <h2>The first lines</h2>
+      <div class="table-wrap"><table>
+        <tr><th>Line</th><th>What it is</th></tr>
+        <tr><td><code>@id</code></td><td>Required. A name of its own, such as your site's backwards: <code>org.example.books</code>. Letters, digits, dots and hyphens. Adding one with the same id replaces the old one, even one that comes with the app.</td></tr>
+        <tr><td><code>@name</code></td><td>Required. The store's name, as people see it.</td></tr>
+        <tr><td><code>@site</code></td><td>Required, one line for each. A site the add-on reaches, without <code>https://</code> or a path. <code>example.org</code> covers <code>files.example.org</code> as well. Remember the site the files come from, if it's another.</td></tr>
+        <tr><td><code>@version</code></td><td>Yours to number.</td></tr>
+        <tr><td><code>@about</code></td><td>One line about what the store has.</td></tr>
+      </table></div>
+    </section>
+
+    <section id="search">
+      <h2>search</h2>
+      <p><code>search(book)</code> gets the book you're looking for and returns a list of what the store has, or an empty list.</p>
+      <div class="table-wrap"><table>
+        <tr><th>It gets</th><th></th></tr>
+        <tr><td><code>book.title</code></td><td>Without the series: “Dune”, not “Dune (Dune, #1)”.</td></tr>
+        <tr><td><code>book.author</code></td><td>May be empty.</td></tr>
+        <tr><td><code>book.isbn</code></td><td>Of the edition on your shelf. Often empty.</td></tr>
+        <tr><td><code>book.language</code></td><td>The language you use the Mac in, as in <code>pt</code>.</td></tr>
+      </table></div>
+      <p></p>
+      <div class="table-wrap"><table>
+        <tr><th>It returns, for each book</th><th></th></tr>
+        <tr><td><code>title</code></td><td>Required.</td></tr>
+        <tr><td><code>download</code></td><td>The address of the EPUB or PDF. Or <code>true</code>, if finding it takes another step: see <a href="#download">download</a>.</td></tr>
+        <tr><td><code>page</code></td><td>The book's page at the store. Required when there's no <code>download</code>.</td></tr>
+        <tr><td><code>author</code>, <code>cover</code>, <code>price</code>, <code>format</code></td><td>Shown when they're there. <code>cover</code> is the address of a picture; the others are text, such as <code>4,99 €</code>.</td></tr>
+        <tr><td><code>language</code></td><td>A code, such as <code>pt</code>. The app writes its name.</td></tr>
+      </table></div>
+      <p>Don't sort or tidy the list. The app puts the same title first, then others by the author, and leaves out what has neither. It also drops addresses that aren't on one of your <code>@site</code>s, and shows 40 books at most.</p>
+    </section>
+
+    <section id="download">
+      <h2>download</h2>
+      <p>Only needed when <code>search</code> said <code>download: true</code>. <code>download(book)</code> gets back the very book <code>search</code> returned, with anything else you put in it, and returns the file's address. It runs when somebody clicks Download, so <code>search</code> stays quick.</p>
+      <pre><code>async function download(book) {
+    const page = await load(book.page);
+    return page.document().querySelector('a[href$=".epub"]').href;
+}</code></pre>
+    </section>
+
+    <section id="tools">
+      <h2>load and log</h2>
+      <p><code>await load(address)</code> opens a page of one of your sites. For more than that: <code>load(address, { method: 'POST', headers: { … }, body: '…' })</code>, where the body is text. It gives back:</p>
+      <div class="table-wrap"><table>
+        <tr><th>Part</th><th>What it is</th></tr>
+        <tr><td><code>page.document()</code></td><td>The page, for <code>querySelector</code> and the like. HTML or XML, whichever came. In HTML, <code>href</code> and <code>src</code> are already whole addresses.</td></tr>
+        <tr><td><code>page.json()</code></td><td>The answer of an API.</td></tr>
+        <tr><td><code>page.text</code></td><td>What came, as text.</td></tr>
+        <tr><td><code>page.link(href)</code></td><td>A whole address from a short one: <code>/book/1</code> → <code>https://example.org/book/1</code>. Useful in XML and JSON.</td></tr>
+        <tr><td><code>page.url</code>, <code>page.type</code></td><td>Where it ended up, and the kind of page, such as <code>text/html</code>.</td></tr>
+      </table></div>
+      <p>If the store answers with an error, <code>load</code> throws, and the app says so beside the store's name. To explain something yourself, <code>throw new Error('Sold out')</code>.</p>
+      <p><code>log(anything)</code> writes to <span class="path">Settings → Troubleshooting → Log</span>.</p>
+    </section>
+
+    <section id="try">
+      <h2>Trying it out</h2>
+      <ol class="steps">
+        <li>Add your file in <span class="path">Settings → Reading Apps → Store Add-ons → Add from a File…</span></li>
+        <li>Open a book the store has, and click <strong>Get from a Store…</strong>.</li>
+        <li>Something wrong? The reason is next to the store's name. <code>log</code> shows you the rest.</li>
+        <li>The app keeps its own copy in <code>~/Library/Application Support/GoodreadsGUI/stores</code>. Edit that one, then open <strong>Get from a Store…</strong> again: it's read each time.</li>
+      </ol>
+      <p>To share it, put the file anywhere with an <code>https</code> address. On GitHub, that's the address behind the <strong>Raw</strong> button.</p>
+    </section>
+
+    <section id="paid">
+      <h2>Stores that sell</h2>
+      <p>Return the <code>price</code> and the <code>page</code>, without <code>download</code>. People sign in and buy on the store's own page, inside the app, and the file they download goes to the book. The add-on never sees their account.</p>
+      <div class="tip"><strong>Copy protection:</strong> OpenShelf only keeps files that open anywhere. One locked to the store's own app (Adobe, LCP or Apple) is turned down with an explanation, and an add-on can't change that.</div>
+      <p>Please write add-ons only for places that have the right to give or sell the books.</p>
+    </section>
+
+    <section id="limits">
+      <h2>What it can't do</h2>
+      <p>An add-on runs in an empty page of its own, so a careless one can do little harm.</p>
+      <ul>
+        <li>It only reaches its <code>@site</code>s, over <code>https</code>, and only with <code>load</code>. <code>fetch</code>, pictures and redirects to other sites don't work.</li>
+        <li>It knows the title, author, ISBN and language it's given. Not your shelves, your files or your Goodreads account.</li>
+        <li>It remembers nothing from one search to the next, not even cookies.</li>
+        <li>It has 30 seconds to answer, and each page has 20. Don't wait with <code>setTimeout</code>: out of sight, it runs slowly.</li>
+      </ul>
+    </section>
+
+    <section id="examples">
+      <h2>Whole examples</h2>
+      <p>These come with the app, word for word.</p>
+      <h3>From an API: Projecto Adamastor</h3>
+      <pre><code>// ==OpenShelf Store==
+// @id       org.projectoadamastor
+// @name     Projecto Adamastor
+// @version  1.0
+// @about    Portuguese classics, carefully edited by volunteers
+// @site     projectoadamastor.org
+// ==/OpenShelf Store==
+
+async function search(book) {
+    const page = await load('https://projectoadamastor.org/wp-json/wp/v2/search?subtype=wpdmpro&amp;per_page=30&amp;search=' + encodeURIComponent(book.title));
+    return page.json().flatMap((file) =&gt; {
+        const name = new DOMParser().parseFromString(file.title, 'text/html').body.textContent;
+        // "A Relíquia — Eça de Queirós", and again with "[MOBI]" after it.
+        if (/\[\w+\]$/.test(name)) return [];
+        const [title, author] = name.split(/\s+[—–-]\s+/);
+        return [{ title, author, language: 'pt', format: 'EPUB', page: file.url, download: `${file.url}?wpdmdl=${file.id}` }];
+    });
+}</code></pre>
+      <h3>From a web page, without a direct link: Standard Ebooks</h3>
+      <pre><code>// ==OpenShelf Store==
+// @id       org.standardebooks
+// @name     Standard Ebooks
+// @version  1.0
+// @about    Beautifully made classics in English. The file is on the book's page.
+// @site     standardebooks.org
+// ==/OpenShelf Store==
+
+async function search(book) {
+    const page = await load('https://standardebooks.org/ebooks?query=' + encodeURIComponent(book.title));
+    return [...page.document().querySelectorAll('li[typeof="schema:Book"]')].map((item) =&gt; ({
+        title: item.querySelector('p:not(.author) [property="schema:name"]').textContent,
+        author: item.querySelector('.author [property="schema:name"]')?.textContent,
+        language: 'en',
+        format: 'EPUB',
+        cover: item.querySelector('img')?.src,
+        // They ask people to go through the page, so there's no direct link here.
+        page: item.querySelector('a').href,
+    }));
+}</code></pre>
+      <h3>With a second step: Wikisource</h3>
+      <pre><code>// ==OpenShelf Store==
+// @id       org.wikisource
+// @name     Wikisource
+// @version  1.0
+// @about    Free texts from Wikipedia's library, in your language
+// @site     wikisource.org
+// @site     ws-export.wmcloud.org
+// ==/OpenShelf Store==
+
+async function search(book) {
+    const wiki = `https://${book.language}.wikisource.org`;
+    const words = encodeURIComponent(`intitle:"${book.title.replaceAll('"', '')}"`);
+    const ask = async () =&gt; (await load(`${wiki}/w/api.php?action=query&amp;generator=search&amp;format=json&amp;gsrlimit=50&amp;prop=categories&amp;cllimit=max&amp;gsrsearch=${words}`)).json();
+    let { query, error } = await ask();
+    // Now and then it's too busy, and the next moment it isn't.
+    if (error) ({ query, error } = await ask());
+    if (error) throw new Error(error.info);
+    return Object.values(query?.pages ?? {})
+        // Not the chapters ("Os Maias/Livro I/II"), nor lists of a book's versions.
+        .filter(({ title, categories = [] }) =&gt; !title.includes('/') &amp;&amp; !categories.some((one) =&gt; /vers(ion|õ)|d[ie]sambig/i.test(one.title)))
+        .map(({ title }) =&gt; ({
+            title,
+            language: book.language,
+            format: 'EPUB',
+            page: `${wiki}/wiki/${encodeURIComponent(title)}`,
+            download: true,
+        }));
+}
+
+async function download(book) {
+    const file = `https://ws-export.wmcloud.org/?format=epub&amp;lang=${book.language}&amp;page=${encodeURIComponent(book.title)}`;
+    // An EPUB with only their logo and credits is about 17,500 bytes.
+    if ((await load(file)).text.length &lt; 20000) throw new Error('Wikisource doesn’t have the whole text of this one.');
+    return file;
+}</code></pre>
+      <h3>From an OPDS catalogue: Project Gutenberg</h3>
+      <pre><code>// ==OpenShelf Store==
+// @id       org.gutenberg
+// @name     Project Gutenberg
+// @version  1.0
+// @about    Tens of thousands of free classics, in many languages
+// @site     gutenberg.org
+// ==/OpenShelf Store==
+
+const languages = { Portuguese: 'pt', Spanish: 'es', French: 'fr', German: 'de', Italian: 'it', Dutch: 'nl' };
+
+async function find(words) {
+    const page = await load('https://www.gutenberg.org/ebooks/search.opds/?query=' + encodeURIComponent(words));
+    return [...page.document().querySelectorAll('entry')].flatMap((entry) =&gt; {
+        // Authors and subjects come in the same list, without a number.
+        const id = entry.querySelector('id').textContent.match(/\/(\d+)\.opds$/)?.[1];
+        if (!id) return [];
+        // "Os Maias (Portuguese)"; nothing after an English one.
+        const [, title, language] = entry.querySelector('title').textContent.match(/^(.*?)(?: \(([A-Z][a-z]+)\))?$/s);
+        return [{
+            title,
+            author: entry.querySelector('content')?.textContent,
+            language: language ? languages[language] ?? language : 'en',
+            format: 'EPUB',
+            cover: `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.small.jpg`,
+            page: `https://www.gutenberg.org/ebooks/${id}`,
+            download: `https://www.gutenberg.org/ebooks/${id}.epub3.images`,
+        }];
+    });
+}
+
+async function search(book) {
+    const both = await find(`${book.title} ${book.author.split(' ').pop()}`);
+    // Names are spelt differently from one language to another.
+    return both.length ? both : find(book.title);
+}</code></pre>
+    </section>
+
+    <section id="calibre">
+      <h2>Coming from Calibre</h2>
+      <p>The idea is the same as Calibre's store plugins, but these are written in JavaScript instead of Python. Macs don't come with Python, and every Mac can run JavaScript. Calibre's plugins don't work here as they are, though moving one is usually a matter of rewriting <code>search</code>.</p>
+      <div class="table-wrap"><table>
+        <tr><th>In Calibre</th><th>Here</th></tr>
+        <tr><td><code>StorePlugin.search()</code></td><td><code>search(book)</code></td></tr>
+        <tr><td><code>get_details()</code></td><td><code>download(book)</code></td></tr>
+        <tr><td><code>open()</code></td><td>Return <code>page</code>: the app opens it.</td></tr>
+        <tr><td><code>SearchResult.downloads</code></td><td><code>download</code></td></tr>
+        <tr><td>A <code>.zip</code> with <code>__init__.py</code></td><td>One <code>.js</code> file</td></tr>
+      </table></div>
+      <a class="back" href="#use">↑ Back to the top</a>
+    </section>
+  </article>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>OpenShelf is an independent, unofficial app. It isn't made by or affiliated with Goodreads or Amazon. Goodreads is a trademark of Goodreads, LLC.</span>
+    <span><a href="./">Home</a> · <a href="changelog.html">What's New</a> · <a href="https://github.com/tomasmprado/OpenShelf">GitHub</a> · <a href="https://github.com/tomasmprado/OpenShelf/issues">Report a problem</a></span>
+  </div>
+</footer>
+
+<script src="site.js"></script>
+</body>
+</html>

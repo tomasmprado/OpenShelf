@@ -28,6 +28,10 @@ article li::marker { color: var(--ink-3); }
 article p code, article li code, article td code, .tip code {
   background: color-mix(in srgb, var(--ink) 7%, transparent); padding: 1px 6px; border-radius: 5px; overflow-wrap: anywhere;
 }
+article pre {
+  background: color-mix(in srgb, var(--ink) 5%, transparent); border-radius: 14px; padding: .9rem 1.1rem; margin: .9rem 0 1.1rem;
+  overflow-x: auto; font-size: .8125rem; line-height: 1.55; color: var(--ink);
+}
 .path { font-weight: 600; color: var(--ink); }
 .tip {
   background: var(--tip); border-radius: 14px; padding: .8rem 1rem; margin: 1rem 0;
